@@ -931,3 +931,93 @@ def test_a_population_view_reports_typical_lag_not_two_outliers(built: Path) -> 
     assert "typically disclosed" in result.output
     assert "median" in result.output
     assert "full span across all filers" in result.output
+
+
+def test_backfill_refresh_bypasses_the_layer0_cache(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """`--refresh` must reach the network for BOTH the listing and the ZIP.
+
+    Layer 0 is keyed on URL and never re-fetches, which is what makes rebuilds
+    free. The dataset listing is a URL too, so without an escape hatch a
+    scheduled refresh consults the listing as it looked on the first run: a newly
+    published quarter stays invisible and an already-loaded quarter never sees
+    the amendments the SEC folds in for months. Regression guard for that.
+    """
+    from filingscope import cli as cli_mod
+
+    seen: dict[str, object] = {}
+
+    class _Client:
+        def __enter__(self) -> _Client:
+            return self
+
+        def __exit__(self, *exc: object) -> bool:
+            return False
+
+    def fake_discover(client: object, *, force: bool = False) -> tuple[()]:
+        seen["discover_force"] = force
+        return ()
+
+    def fake_download(client: object, name: str, **kw: object) -> None:  # pragma: no cover
+        raise AssertionError("no dataset should resolve from an empty listing")
+
+    monkeypatch.setattr(cli_mod, "SecClient", _Client)
+    monkeypatch.setattr(cli_mod.bulk_13f, "discover_datasets", fake_discover)
+    monkeypatch.setattr(cli_mod.bulk_13f, "download_dataset", fake_download)
+
+    store = tmp_path / "s.duckdb"
+    for flag, expected in (("--refresh", True), ("--no-refresh", False)):
+        seen.clear()
+        result = runner.invoke(
+            app, ["backfill", "--period", "2026-03-31", "--db", str(store), flag]
+        )
+        assert result.exit_code == 0, result.output
+        assert seen["discover_force"] is expected, flag
+
+
+def test_backfill_refresh_forces_reextraction_not_just_refetch(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Refetching alone is not enough.
+
+    Extraction skips a member whose on-disk size already matches what the ZIP
+    declares, so fresh bytes whose member size happens to be unchanged would be
+    silently ignored. `reextract` has to ride along with `refetch`.
+    """
+    from filingscope import cli as cli_mod
+
+    calls: dict[str, object] = {}
+
+    class _Client:
+        def __enter__(self) -> _Client:
+            return self
+
+        def __exit__(self, *exc: object) -> bool:
+            return False
+
+    monkeypatch.setattr(cli_mod, "SecClient", _Client)
+    monkeypatch.setattr(
+        cli_mod.bulk_13f, "download_dataset", lambda c, n, **kw: calls.update(kw) or _Boom()
+    )
+    monkeypatch.setattr(
+        cli_mod.bulk_13f, "ingest_dataset", lambda con, ex, **kw: _Result()
+    )
+
+    store = tmp_path / "s.duckdb"
+    result = runner.invoke(
+        app, ["backfill", "--slug", "2026q1", "--db", str(store), "--refresh"]
+    )
+    assert result.exit_code == 0, result.output
+    assert calls == {"refetch": True, "reextract": True}
+
+
+class _Boom:
+    pass
+
+
+class _Result:
+    notes: tuple[()] = ()
+
+    def __str__(self) -> str:
+        return "ok"

@@ -309,11 +309,26 @@ def backfill(
     only_missing: Annotated[
         bool, typer.Option(help="Leave accessions already staged alone.")
     ] = False,
+    refresh: Annotated[
+        bool,
+        typer.Option(
+            help="Re-read the SEC dataset listing and re-download the ZIP instead "
+            "of serving both from the Layer 0 archive. Required to pick up a newly "
+            "published quarter, or amendments added to a quarter already loaded."
+        ),
+    ] = False,
 ) -> None:
     """Download and ingest bulk quarterly datasets into Layer 1.
 
     Downloads are archived in Layer 0 and extraction skips files already present,
     so re-running is cheap.
+
+    That archive is also why `--refresh` exists. Layer 0 is keyed on URL and never
+    re-fetches, which is what makes rebuilds free -- but the dataset listing is a
+    URL too. Without `--refresh` a second run consults the listing as it looked on
+    the first run, so a quarter published since then is invisible, and a quarter
+    already loaded never picks up the amendments the SEC folds in for months
+    afterwards. Scheduled refreshes want `--refresh`; rebuilds do not.
     """
     if not period and not slug:
         raise typer.BadParameter("give at least one --period or --slug")
@@ -323,7 +338,7 @@ def backfill(
         with SecClient() as client:
             slugs: list[str] = list(slug or [])
             if period:
-                available = bulk_13f.discover_datasets(client)
+                available = bulk_13f.discover_datasets(client, force=refresh)
                 for value in period:
                     wanted = _parse_date(value)
                     matches = bulk_13f.datasets_for_period(available, wanted)
@@ -333,7 +348,12 @@ def backfill(
 
             for name in dict.fromkeys(slugs):
                 typer.echo(f"downloading {name} ...")
-                extracted = bulk_13f.download_dataset(client, name)
+                # `reextract` rides with `refetch`: extraction skips a member whose
+                # size already matches, so new bytes with an unchanged member size
+                # would otherwise be silently ignored.
+                extracted = bulk_13f.download_dataset(
+                    client, name, refetch=refresh, reextract=refresh
+                )
                 result = bulk_13f.ingest_dataset(con, extracted, only_missing=only_missing)
                 typer.echo(f"  {result}")
                 for note in result.notes:

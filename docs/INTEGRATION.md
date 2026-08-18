@@ -156,14 +156,56 @@ mid-August, mid-November. Amendments then arrive for months; the 2026Q1 bulk
 window contains late filings for periods going back to 2024.
 
 ```bash
-uv run filingscope backfill --period 2026-03-31   # ~9s ingest, whole universe
-uv run filingscope build     --period 2026-03-31   # ~250s
-uv run filingscope deltas    --period 2026-03-31   # ~320s, needs the prior quarter
-uv run filingscope export    --out dist
+uv run filingscope backfill --period 2026-06-30 --refresh   # re-reads SEC, ~9s ingest
+uv run filingscope build     --period 2026-06-30            # ~250s
+uv run filingscope deltas    --period 2026-06-30            # ~320s, needs the prior quarter
+uv run filingscope export    --out dist                     # ~85s
 ```
 
-Every step is idempotent — re-running replaces rather than duplicates. Run it
-nightly; it is cheap when nothing changed.
+**`--refresh` is not optional on a scheduled run.** Layer 0 is keyed on URL and
+never re-fetches — that is what makes rebuilds free — but the SEC's dataset
+*listing* is a URL too. Without `--refresh`, a second run consults the listing as
+it looked on the first run: a quarter published since then is invisible, and a
+quarter already loaded never picks up the amendments that arrive for months
+afterwards. The job runs, reports success, and changes nothing.
+
+Use it the other way round for a rebuild. Reprocessing after a parser fix should
+*not* pass `--refresh`: replaying the bytes already in Layer 0 is the point, and
+it needs no network at all.
+
+Every step is idempotent — re-running replaces rather than duplicates.
+
+Nothing here schedules itself. There is no daemon and no built-in cron; wire it
+up with whatever your host provides. A filing deadline is the only moment the
+data can change, so daily is generous:
+
+`refresh.sh` — the most recent *completed* quarter, derived so it never needs a
+quarterly edit (`date -d` is avoided deliberately: it is GNU-only and breaks on
+macOS and Alpine):
+
+```bash
+#!/usr/bin/env bash
+set -euo pipefail
+cd /srv/filingscope
+Q=$(python3 -c "import datetime as d,calendar as c;t=d.date.today();\
+q=(t.month-1)//3;y=t.year-(q==0);m=12 if q==0 else q*3;\
+print(d.date(y,m,c.monthrange(y,m)[1]))")
+
+uv run filingscope backfill --period "$Q" --refresh
+uv run filingscope build    --period "$Q"
+uv run filingscope deltas   --period "$Q"
+uv run filingscope export   --out /srv/www/dist
+```
+
+```cron
+0 6 * * *  /srv/filingscope/refresh.sh >> /var/log/filingscope.log 2>&1
+```
+
+`set -e` matters here: without it a failed `backfill` still lets `export`
+run, and the site republishes stale data while the log records a success.
+
+Check `filingscope status` after a run: the `deltas` column for the newest period
+is 0 until `deltas` has been run against a loaded prior quarter.
 
 **Requires `FILINGSCOPE_SEC_USER_AGENT="<name> <email>"`.** The SEC blocks
 requests without a declared contact and throttles above ~10 req/s. If you run
