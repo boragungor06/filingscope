@@ -1322,7 +1322,7 @@ CREATE TABLE IF NOT EXISTS ref.cusip_succession (
     PRIMARY KEY (old_cusip, new_cusip, from_period)
 );
 
-CREATE INDEX IF NOT EXISTS cusip_succession_new ON ref.cusip_succession (new_cusip);
+-- No secondary index: this table holds tens of rows, so a scan beats a lookup.
 """
 
 

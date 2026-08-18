@@ -61,7 +61,21 @@ CREATE TABLE IF NOT EXISTS norm.manager_period (
     PRIMARY KEY (cik, period)
 );
 
-CREATE INDEX IF NOT EXISTS manager_period_period ON norm.manager_period (period);
+-- No secondary indexes here by design. DuckDB is columnar with per-row-group
+-- zone maps, so most scans are already pruned; ART indexes mainly serve
+-- constraint enforcement and point lookups. Measured on the full two-quarter
+-- store (4.75M positions), 14 secondary indexes cost 0.55 GB -- 30% of the file
+-- -- and returned 1.0-1.1x on every hot query but one.
+--
+-- The exception, recorded so it is not rediscovered the hard way: a lookup by
+-- cusip went 0.9ms -> 2.09ms without `position_cusip`. `cusip` is unsorted, so
+-- zone maps cannot prune it and the query degrades into a full column scan. At
+-- two quarters that is 1.2ms and not worth 0.55 GB, but it grows linearly with
+-- row count -- roughly 10ms by ten quarters. If one index ever comes back, it is
+-- this one, and the trigger is the row count, not a hunch.
+--
+-- The primary keys stay regardless: those are the dedup guarantee, not a speed
+-- bet. Re-measure before adding any index, and only add it with the number.
 
 -- One position per manager-quarter-security-leg.
 --
@@ -103,9 +117,6 @@ CREATE TABLE IF NOT EXISTS norm.position (
     PRIMARY KEY (cik, period, cusip, leg)
 );
 
-CREATE INDEX IF NOT EXISTS position_cusip  ON norm.position (cusip, period);
-CREATE INDEX IF NOT EXISTS position_issuer ON norm.position (issuer_cusip6, period);
-CREATE INDEX IF NOT EXISTS position_period ON norm.position (period);
 
 -- Security master assembled from what filers actually reported, keyed on the
 -- only real identifier in a 13F.
@@ -124,7 +135,6 @@ CREATE TABLE IF NOT EXISTS norm.security (
     quality_flags          VARCHAR[]
 );
 
-CREATE INDEX IF NOT EXISTS security_issuer ON norm.security (issuer_cusip6);
 
 -- ---------------------------------------------------------------------------
 -- Layer 3 (mart) — quarter-over-quarter change.
@@ -191,8 +201,6 @@ CREATE TABLE IF NOT EXISTS mart.position_delta (
     PRIMARY KEY (cik, period, cusip, leg)
 );
 
-CREATE INDEX IF NOT EXISTS delta_period ON mart.position_delta (period, classification);
-CREATE INDEX IF NOT EXISTS delta_cusip  ON mart.position_delta (cusip, period);
 
 -- One row per manager-quarter: how the book moved, and how concentrated it is.
 -- Concentration and turnover are two of the §13.2 Tier B classification signals.
@@ -254,7 +262,6 @@ CREATE TABLE IF NOT EXISTS mart.crowding (
     PRIMARY KEY (cusip, period)
 );
 
-CREATE INDEX IF NOT EXISTS crowding_period ON mart.crowding (period, holder_delta);
 
 -- ---------------------------------------------------------------------------
 -- Layer 3 migrations. `CREATE TABLE IF NOT EXISTS` above does not widen a table

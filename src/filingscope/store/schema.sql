@@ -80,8 +80,13 @@ CREATE TABLE IF NOT EXISTS staging.filing (
     ingested_at                     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE INDEX IF NOT EXISTS filing_cik_period ON staging.filing (cik, period_of_report);
-CREATE INDEX IF NOT EXISTS filing_period     ON staging.filing (period_of_report);
+-- No secondary indexes here by design. DuckDB is columnar with per-row-group
+-- zone maps, so equality and range scans on these tables are already pruned;
+-- ART indexes mainly serve constraint enforcement and point lookups. Measured on
+-- the full two-quarter store, 14 secondary indexes cost 0.55 GB (30% of the
+-- file) and returned 1.0-1.1x on the hot queries -- i.e. nothing. The primary
+-- keys stay: those are the dedup guarantee, not a speed bet. Re-measure before
+-- adding one back, and only add it with the number attached.
 
 -- Affiliated managers named on the filing. Infotable rows reference the
 -- summary-page list by sequence number; the cover-page list is separate and
@@ -120,8 +125,6 @@ CREATE TABLE IF NOT EXISTS staging.holding (
     PRIMARY KEY (accession, row_num)
 );
 
-CREATE INDEX IF NOT EXISTS holding_cusip     ON staging.holding (cusip);
-CREATE INDEX IF NOT EXISTS holding_accession ON staging.holding (accession);
 
 -- Per-filing checksum outcome. Recorded at stage time so a bad filing is
 -- visible without reparsing, and so the filing-quality score has an input.

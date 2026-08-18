@@ -1321,8 +1321,7 @@ CREATE TABLE IF NOT EXISTS ref.corporate_action (
     PRIMARY KEY (cusip, period_before, period_after)
 );
 
-CREATE INDEX IF NOT EXISTS corporate_action_boundary
-    ON ref.corporate_action (period_after, cusip);
+-- No secondary index: a dozen rows per boundary; the PK scan is already free.
 
 -- Which boundaries were actually scanned. Without this an empty result means
 -- both "no security rebased over this quarter" and "nobody has looked", and a
