@@ -62,13 +62,33 @@ cp .env.example .env          # set FILINGSCOPE_SEC_USER_AGENT to "<name> <email
 
 uv run python scripts/why_this_matters.py   # each correction changing a real answer
 uv run pytest -q -m "not network"
-
-uv run filingscope backfill --period 2026-03-31   # ~9s ingest for the whole universe
-uv run filingscope build     --period 2026-03-31   # ~250s for 10,648 managers
-uv run filingscope status
-uv run filingscope manager 1067983                 # Berkshire
-uv run filingscope manager 1791786 --options       # Elliott, incl. option legs
 ```
+
+Then load a quarter and look at it:
+
+```bash
+uv run filingscope backfill --period 2026-03-31   # ~9s, the whole ~11,800-filer universe
+uv run filingscope build     --period 2026-03-31   # ~250s
+uv run filingscope deltas    --period 2026-03-31   # ~320s, needs the prior quarter loaded
+
+uv run filingscope manager 1067983                 # Berkshire's book
+uv run filingscope changes 1067983                 # how it differs from last quarter
+uv run filingscope screen most-increased           # what more managers reported
+```
+
+## Using it from something else
+
+Four ways in, described in **[`docs/INTEGRATION.md`](docs/INTEGRATION.md)**:
+
+```bash
+uv run filingscope export --out dist    # Parquet + JSON; a site reads these, no backend
+uv run filingscope serve                # read-only JSON API, schema at /openapi.json
+uv run filingscope mcp                  # MCP tools for an agent  (uv sync --extra mcp)
+```
+
+`docs/INTEGRATION.md` also lists the UI elements that are not optional — the
+staleness window, the coverage caveat, the option-value basis — because dropping
+one turns a true number into a misleading one.
 
 ## Why value change is not trading
 
