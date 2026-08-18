@@ -76,6 +76,23 @@ uv run filingscope changes 1067983                 # how it differs from last qu
 uv run filingscope screen most-increased           # what more managers reported
 ```
 
+## Look at it in a browser
+
+`docs/console.html` is a single self-contained page — data inlined, no backend,
+no network — for seeing what the corrections actually do on real filings. It is
+generated rather than committed, so build it after a rebuild:
+
+```bash
+uv run python scripts/export_console.py    # curated slice -> data/viz.json
+uv run python scripts/build_console.py     # inline it -> docs/console.html
+open docs/console.html
+```
+
+It exports a curated set of managers, not the whole store. 10,648 managers and
+2.4M positions is not something a browser should be asked to hold, and the page
+exists to show the corrections changing real answers rather than to be the
+product.
+
 ## Using it from something else
 
 Four ways in, described in **[`docs/INTEGRATION.md`](docs/INTEGRATION.md)**:

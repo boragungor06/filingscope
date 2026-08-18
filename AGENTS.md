@@ -7,7 +7,7 @@ lives in `docs/INTEGRATION.md`; open defects and their evidence are in
 before building the Layer 3 delta step, which has a design constraint recorded
 there.
 
-The design authority is `institutional-holdings-data-reference (1).md` in the repo
+The design authority is `docs/DATA-REFERENCE.md`
 root. Section references below (§8.1, §13.2) point into it. When this file and
 that document disagree, that document wins — and the disagreement is a bug.
 
