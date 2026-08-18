@@ -105,15 +105,28 @@ trade. Everything in `derive/` exists to keep that distinction intact.
 
 ## Status
 
-Layers 0–2 complete and verified at full scale. On a real quarter (2026Q1,
-11,761 filings / 3.8M holdings) the store reconciles exactly:
+All four layers complete and verified at full scale on two real quarters
+(2025Q4 and 2026Q1, ~23,100 filings / 7.3M staged holdings).
+
+Layer 2 reconciles exactly on 2026Q1:
 
 ```
 3,321,967 staged − 82,694 correctly superseded = 3,239,273 resolved
 ```
 
 with the amendment-replay identity holding for all 10,648 manager-quarters.
-Layer 3 (quarter-over-quarter change) is in progress.
+
+Layer 3 covers the 2025-12-31 → 2026-03-31 boundary: 2,741,561 position deltas,
+45 CUSIP successions rescuing 3,807 rows that would otherwise read as
+sold-and-rebought, and 11 of 12 detected corporate actions applied (one declined
+for sitting below the cross-manager confidence floor — declining is recorded, not
+silent). The value decomposition
+
+```
+value change = share change × later price + shares held × price move
+```
+
+closes to a residual of 0.0 across all 2,741,561 rows.
 
 Open defects and their evidence: `docs/KNOWN-ISSUES.md`.
 Working on this codebase: `AGENTS.md`.
