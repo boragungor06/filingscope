@@ -1,0 +1,42 @@
+name: ci
+
+# Pull requests and pushes to the default branch. No schedule: the suite is
+# hermetic, so a nightly run would only ever re-prove the same commit.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The floor declared in pyproject, and the current release. A clean
+        # install broke once on a dependency that was only ever present
+        # transitively, which a single-version matrix would not have caught.
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install from the committed lockfile
+        run: uv sync --frozen --extra mcp
+
+      - name: Lint
+        run: uv run ruff check src tests scripts
+
+      - name: Format check
+        run: uv run ruff format --check src tests scripts
+
+      # `not network` is required, not a convenience: the SEC throttles per IP
+      # and shared CI runners egress from pooled addresses. A crawl from here
+      # risks the block landing on someone else.
+      - name: Test
+        run: uv run pytest -q -m "not network"
+        env:
+          FILINGSCOPE_SEC_USER_AGENT: "filingscope-ci ci@example.com"

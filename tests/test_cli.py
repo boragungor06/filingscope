@@ -1000,14 +1000,10 @@ def test_backfill_refresh_forces_reextraction_not_just_refetch(
     monkeypatch.setattr(
         cli_mod.bulk_13f, "download_dataset", lambda c, n, **kw: calls.update(kw) or _Boom()
     )
-    monkeypatch.setattr(
-        cli_mod.bulk_13f, "ingest_dataset", lambda con, ex, **kw: _Result()
-    )
+    monkeypatch.setattr(cli_mod.bulk_13f, "ingest_dataset", lambda con, ex, **kw: _Result())
 
     store = tmp_path / "s.duckdb"
-    result = runner.invoke(
-        app, ["backfill", "--slug", "2026q1", "--db", str(store), "--refresh"]
-    )
+    result = runner.invoke(app, ["backfill", "--slug", "2026q1", "--db", str(store), "--refresh"])
     assert result.exit_code == 0, result.output
     assert calls == {"refetch": True, "reextract": True}
 
