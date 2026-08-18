@@ -1,0 +1,436 @@
+{
+  "case": "ria-etf",
+  "trap": "13F carries no field identifying manager type, so an RIA / wealth manager whose book is almost entirely third-party index ETFs is structurally indistinguishable from a genuine risk-taker unless the classifier looks at WHAT is held. Reference section 13.2 lists 'portfolio dominated by third-party ETFs (VTI, SPY, IVV, AGG)' as an exclude anti-signal and calls it extremely reliable; section 13.3 tiers 'Index / wealth manager' as exclude-by-default. The pair below is the discriminating test: position count, AUM, and even single-largest-position weight all FAIL to separate them - only the ETF share does.",
+  "period": "2026-03-31",
+  "quarter": "2026Q1",
+  "both_from_same_quarter": true,
+  "bulk_dataset_used_for_discovery": "data/bulk/01mar2026-31may2026 (SEC Form 13F structured data sets)",
+  "fixtures": {
+    "ria": {
+      "role": "POSITIVE - RIA / wealth manager, exclude by default",
+      "cik": "0001360710",
+      "cik_int": 1360710,
+      "manager": "Hirtle & Co., LLC",
+      "accession": "0001104659-26-059984",
+      "form": "13F-HR",
+      "report_type": "13F HOLDINGS REPORT",
+      "period_of_report": "2026-03-31",
+      "signature_date": "2026-05-12",
+      "state_or_country": "PA",
+      "city": "WEST CONSHOHOCKEN",
+      "crd_number": "080132688",
+      "form_13f_file_number": "028-12049",
+      "is_amendment": false,
+      "other_included_managers_count": 0,
+      "provide_info_for_instruction5": false,
+      "source_urls": {
+        "filing_index": "https://www.sec.gov/Archives/edgar/data/1360710/000110465926059984/",
+        "primary_doc": "https://www.sec.gov/Archives/edgar/data/1360710/000110465926059984/primary_doc.xml",
+        "infotable": "https://www.sec.gov/Archives/edgar/data/1360710/000110465926059984/infotable.xml"
+      },
+      "files": {
+        "primary_doc": "tests/fixtures/ria-etf_hirtle_2026q1_primary_doc.xml",
+        "infotable": "tests/fixtures/ria-etf_hirtle_2026q1_infotable.xml"
+      },
+      "trimmed": false,
+      "declared_table_entry_total": 112,
+      "declared_table_value_total": 2919333564,
+      "parsed_row_count": 112,
+      "parsed_value_sum": 2919333564,
+      "checksum_clean": true,
+      "option_rows": 0,
+      "etf_metrics": {
+        "third_party_etf_value_usd": 2834716530,
+        "third_party_etf_share_of_portfolio": 0.971015,
+        "third_party_etf_share_pct": 97.1,
+        "etf_row_count": 80,
+        "non_etf_row_count": 32,
+        "threshold_required_by_case": 0.7,
+        "passes_threshold": true
+      },
+      "core_five_tell": {
+        "note": "All five ETFs named in section 13.2 (VTI, SPY, IVV, AGG) plus VOO appear in this one filing.",
+        "holdings": [
+          {
+            "ticker": "SPY",
+            "cusip": "78462F103",
+            "name_of_issuer": "STATE STREET SPDR S&P 500 ETF",
+            "value_usd": 648564572,
+            "shares": 997270,
+            "pct_of_portfolio": 22.2162
+          },
+          {
+            "ticker": "IVV",
+            "cusip": "464287200",
+            "name_of_issuer": "ISHARES CORE S&P 500 ETF",
+            "value_usd": 295269210,
+            "shares": 452028,
+            "pct_of_portfolio": 10.1143
+          },
+          {
+            "ticker": "VOO",
+            "cusip": "922908363",
+            "name_of_issuer": "VANGUARD S&P 500 ETF",
+            "value_usd": 142717647,
+            "shares": 238838,
+            "pct_of_portfolio": 4.8887
+          },
+          {
+            "ticker": "VTI",
+            "cusip": "922908769",
+            "name_of_issuer": "VANGUARD TOTAL STOCK MARKET ETF",
+            "value_usd": 69023876,
+            "shares": 215155,
+            "pct_of_portfolio": 2.3644
+          },
+          {
+            "ticker": "AGG",
+            "cusip": "464287226",
+            "name_of_issuer": "ISHARES CORE U.S. AGGREGATE BOND ETF",
+            "value_usd": 9767969,
+            "shares": 98398,
+            "pct_of_portfolio": 0.3346
+          }
+        ],
+        "combined_value_usd": 1165343274,
+        "combined_pct_of_portfolio": 39.92
+      },
+      "concentration": {
+        "position_count": 112,
+        "top1_weight": 0.2222,
+        "top5_weight": 0.5665,
+        "top10_weight": 0.7747,
+        "hhi": 0.0934
+      },
+      "top_10_holdings": [
+        {
+          "rank": 1,
+          "name_of_issuer": "STATE STREET SPDR S&P 500 ETF",
+          "title_of_class": "Common Stock",
+          "cusip": "78462F103",
+          "value_usd": 648564572,
+          "shares": 997270,
+          "ssh_prnamt_type": "SH",
+          "pct_of_portfolio": 22.2162,
+          "is_third_party_etf": true
+        },
+        {
+          "rank": 2,
+          "name_of_issuer": "ISHARES CORE MSCI EAFE ETF",
+          "title_of_class": "Common Stock",
+          "cusip": "46432F842",
+          "value_usd": 356914887,
+          "shares": 3942504,
+          "ssh_prnamt_type": "SH",
+          "pct_of_portfolio": 12.2259,
+          "is_third_party_etf": true
+        },
+        {
+          "rank": 3,
+          "name_of_issuer": "ISHARES CORE S&P 500 ETF",
+          "title_of_class": "Common Stock",
+          "cusip": "464287200",
+          "value_usd": 295269210,
+          "shares": 452028,
+          "ssh_prnamt_type": "SH",
+          "pct_of_portfolio": 10.1143,
+          "is_third_party_etf": true
+        },
+        {
+          "rank": 4,
+          "name_of_issuer": "ISHARES MSCI EAFE ETF",
+          "title_of_class": "Common Stock",
+          "cusip": "464287465",
+          "value_usd": 194194437,
+          "shares": 1999325,
+          "ssh_prnamt_type": "SH",
+          "pct_of_portfolio": 6.652,
+          "is_third_party_etf": true
+        },
+        {
+          "rank": 5,
+          "name_of_issuer": "ISHARES CORE MSCI EMERGING MARKETS ETF",
+          "title_of_class": "Common Stock",
+          "cusip": "46434G103",
+          "value_usd": 158909542,
+          "shares": 2278273,
+          "ssh_prnamt_type": "SH",
+          "pct_of_portfolio": 5.4433,
+          "is_third_party_etf": true
+        },
+        {
+          "rank": 6,
+          "name_of_issuer": "VANGUARD FTSE DEVELOPED MARKETS ETF",
+          "title_of_class": "Common Stock",
+          "cusip": "921943858",
+          "value_usd": 147402006,
+          "shares": 2300281,
+          "ssh_prnamt_type": "SH",
+          "pct_of_portfolio": 5.0492,
+          "is_third_party_etf": true
+        },
+        {
+          "rank": 7,
+          "name_of_issuer": "VANGUARD S&P 500 ETF",
+          "title_of_class": "Common Stock",
+          "cusip": "922908363",
+          "value_usd": 142717647,
+          "shares": 238838,
+          "ssh_prnamt_type": "SH",
+          "pct_of_portfolio": 4.8887,
+          "is_third_party_etf": true
+        },
+        {
+          "rank": 8,
+          "name_of_issuer": "ISHARES U.S. TREASURY BOND ETF",
+          "title_of_class": "Common Stock",
+          "cusip": "46429B267",
+          "value_usd": 128339025,
+          "shares": 5601878,
+          "ssh_prnamt_type": "PRN",
+          "pct_of_portfolio": 4.3962,
+          "is_third_party_etf": true
+        },
+        {
+          "rank": 9,
+          "name_of_issuer": "ISHARES MSCI EMERGING MARKETS ETF",
+          "title_of_class": "Common Stock",
+          "cusip": "464287234",
+          "value_usd": 108028039,
+          "shares": 1902237,
+          "ssh_prnamt_type": "SH",
+          "pct_of_portfolio": 3.7004,
+          "is_third_party_etf": true
+        },
+        {
+          "rank": 10,
+          "name_of_issuer": "VANGUARD FTSE EMERGING MARKETS ETF",
+          "title_of_class": "Common Stock",
+          "cusip": "922042858",
+          "value_usd": 81238501,
+          "shares": 1503025,
+          "ssh_prnamt_type": "SH",
+          "pct_of_portfolio": 2.7828,
+          "is_third_party_etf": true
+        }
+      ],
+      "non_etf_cusips_hand_verified": [
+        "02079K107",
+        "02079K305",
+        "02209S103",
+        "037833100",
+        "038222105",
+        "060505104",
+        "084670702",
+        "18915M107",
+        "191216100",
+        "19260Q107",
+        "20825C104",
+        "235851102",
+        "29444U700",
+        "30231G102",
+        "36828A101",
+        "369604301",
+        "38173M102",
+        "38246G108",
+        "466313103",
+        "594918104",
+        "60937P106",
+        "670100205",
+        "67066G104",
+        "67071L106",
+        "718172109",
+        "718546104",
+        "747525103",
+        "874039100",
+        "883556102",
+        "88362T103",
+        "90138F102",
+        "G1151C101"
+      ],
+      "non_etf_note": "Hand-verified. 30 of the 32 are ordinary operating-company commons/ADRs; 38173M102 is GOLUB CAPITAL BDC (a BDC) and 67071L106 is NUVEEN AMT-FREE MUNI CREDIT INCOME FUND (a closed-end fund). Neither is an exchange-traded fund, so both are counted OUTSIDE the ETF numerator - i.e. the 97.10% figure is conservative."
+    },
+    "contrast": {
+      "role": "NEGATIVE - concentrated activist risk-taker, the manager type the product exists to surface",
+      "cik": "0001336528",
+      "cik_int": 1336528,
+      "manager": "Pershing Square Capital Management, L.P.",
+      "accession": "0001172661-26-002336",
+      "form": "13F-HR",
+      "report_type": "13F HOLDINGS REPORT",
+      "period_of_report": "2026-03-31",
+      "signature_date": "2026-05-15",
+      "state_or_country": "NY",
+      "city": "New York",
+      "crd_number": "000132982",
+      "form_13f_file_number": "028-11694",
+      "is_amendment": false,
+      "other_included_managers_count": 0,
+      "provide_info_for_instruction5": false,
+      "source_urls": {
+        "filing_index": "https://www.sec.gov/Archives/edgar/data/1336528/000117266126002336/",
+        "primary_doc": "https://www.sec.gov/Archives/edgar/data/1336528/000117266126002336/primary_doc.xml",
+        "infotable": "https://www.sec.gov/Archives/edgar/data/1336528/000117266126002336/infotable.xml"
+      },
+      "files": {
+        "primary_doc": "tests/fixtures/ria-etf_contrast_pershing_2026q1_primary_doc.xml",
+        "infotable": "tests/fixtures/ria-etf_contrast_pershing_2026q1_infotable.xml"
+      },
+      "trimmed": false,
+      "declared_table_entry_total": 11,
+      "declared_table_value_total": 13714299861,
+      "parsed_row_count": 11,
+      "parsed_value_sum": 13714299861,
+      "checksum_clean": true,
+      "option_rows": 0,
+      "etf_metrics": {
+        "third_party_etf_value_usd": 0,
+        "third_party_etf_share_of_portfolio": 0.0,
+        "third_party_etf_share_pct": 0.0,
+        "etf_row_count": 0,
+        "non_etf_row_count": 11,
+        "note": "Every one of the 11 rows is an operating-company common share. Zero ETFs, zero ETPs."
+      },
+      "concentration": {
+        "position_count": 11,
+        "top1_weight": 0.1762,
+        "top5_weight": 0.7818,
+        "top10_weight": 0.9993,
+        "hhi": 0.1442
+      },
+      "top_10_holdings": [
+        {
+          "rank": 1,
+          "name_of_issuer": "BROOKFIELD CORP",
+          "title_of_class": "CL A LTD VT SH",
+          "cusip": "11271J107",
+          "value_usd": 2415946008,
+          "shares": 59697208,
+          "ssh_prnamt_type": "SH",
+          "pct_of_portfolio": 17.6163,
+          "is_third_party_etf": true
+        },
+        {
+          "rank": 2,
+          "name_of_issuer": "AMAZON COM INC",
+          "title_of_class": "COM",
+          "cusip": "023135106",
+          "value_usd": 2385104083,
+          "shares": 11451981,
+          "ssh_prnamt_type": "SH",
+          "pct_of_portfolio": 17.3914,
+          "is_third_party_etf": true
+        },
+        {
+          "rank": 3,
+          "name_of_issuer": "UBER TECHNOLOGIES INC",
+          "title_of_class": "COM",
+          "cusip": "90353T100",
+          "value_usd": 2154934398,
+          "shares": 29958771,
+          "ssh_prnamt_type": "SH",
+          "pct_of_portfolio": 15.713,
+          "is_third_party_etf": true
+        },
+        {
+          "rank": 4,
+          "name_of_issuer": "MICROSOFT CORP",
+          "title_of_class": "COM",
+          "cusip": "594918104",
+          "value_usd": 2092970053,
+          "shares": 5654078,
+          "ssh_prnamt_type": "SH",
+          "pct_of_portfolio": 15.2612,
+          "is_third_party_etf": false
+        },
+        {
+          "rank": 5,
+          "name_of_issuer": "RESTAURANT BRANDS INTL INC",
+          "title_of_class": "COM",
+          "cusip": "76131D103",
+          "value_usd": 1673501194,
+          "shares": 22645483,
+          "ssh_prnamt_type": "SH",
+          "pct_of_portfolio": 12.2026,
+          "is_third_party_etf": true
+        },
+        {
+          "rank": 6,
+          "name_of_issuer": "META PLATFORMS INC",
+          "title_of_class": "CL A",
+          "cusip": "30303M102",
+          "value_usd": 1522358404,
+          "shares": 2660861,
+          "ssh_prnamt_type": "SH",
+          "pct_of_portfolio": 11.1005,
+          "is_third_party_etf": true
+        },
+        {
+          "rank": 7,
+          "name_of_issuer": "HOWARD HUGHES HOLDINGS INC",
+          "title_of_class": "COM",
+          "cusip": "44267T102",
+          "value_usd": 1192581569,
+          "shares": 18852064,
+          "ssh_prnamt_type": "SH",
+          "pct_of_portfolio": 8.6959,
+          "is_third_party_etf": true
+        },
+        {
+          "rank": 8,
+          "name_of_issuer": "SEAPORT ENTMT GROUP INC",
+          "title_of_class": "COMMON STOCK",
+          "cusip": "812215200",
+          "value_usd": 107910794,
+          "shares": 5023780,
+          "ssh_prnamt_type": "SH",
+          "pct_of_portfolio": 0.7868,
+          "is_third_party_etf": true
+        },
+        {
+          "rank": 9,
+          "name_of_issuer": "ALPHABET INC",
+          "title_of_class": "CAP STK CL C",
+          "cusip": "02079K107",
+          "value_usd": 89421720,
+          "shares": 311726,
+          "ssh_prnamt_type": "SH",
+          "pct_of_portfolio": 0.652,
+          "is_third_party_etf": false
+        },
+        {
+          "rank": 10,
+          "name_of_issuer": "HERTZ GLOBAL HLDGS INC",
+          "title_of_class": "COM NEW",
+          "cusip": "42806J700",
+          "value_usd": 70261595,
+          "shares": 15241127,
+          "ssh_prnamt_type": "SH",
+          "pct_of_portfolio": 0.5123,
+          "is_third_party_etf": true
+        }
+      ]
+    }
+  },
+  "why_this_pair_is_the_test": [
+    "ETF share SEPARATES them: 97.10% vs 0.00%. This is the only metric here that does.",
+    "Position count does NOT separate them cleanly in the intuitive direction: the RIA holds 112 positions and the activist holds 11; a naive 'few positions == conviction' rule gets the activist right but a naive 'many positions == index fund' rule would also exclude Citadel (section 13.1).",
+    "Single-largest-position weight ACTIVELY MISLEADS: the RIA's top position (SPY, 22.22%) is a LARGER share of its book than the activist's top position (Brookfield, 17.62%). A top-1-weight concentration screen would rank the wealth manager as more concentrated than Pershing Square.",
+    "HHI only weakly separates: 0.0934 (RIA) vs 0.1442 (activist) - same order of magnitude, because 22% in SPY looks identical to 22% in a single stock unless you know what SPY is.",
+    "Top-10 weight separates but not dramatically: 77.47% vs 99.93%.",
+    "putCall is empty in BOTH filings, so the section 13.2 Tier-A putCall signal fires on neither.",
+    "Conclusion: a section-13 classifier that does not resolve CUSIPs to third-party ETFs will misclassify Hirtle & Co. as a concentrated manager."
+  ],
+  "reproduction": {
+    "method": "DuckDB over the SEC bulk 13F structured data set, then SecClient for the two chosen filings.",
+    "sql": "-- ETF share per filer, Q1 2026 bulk dataset\nCREATE VIEW info AS SELECT * FROM read_csv('data/bulk/01mar2026-31may2026/INFOTABLE.tsv',\n  delim='\\t', header=true, all_varchar=true, quote='');\nCREATE VIEW sub  AS SELECT * FROM read_csv('data/bulk/01mar2026-31may2026/SUBMISSION.tsv',\n  delim='\\t', header=true, all_varchar=true, quote='');\nCREATE VIEW cov  AS SELECT * FROM read_csv('data/bulk/01mar2026-31may2026/COVERPAGE.tsv',\n  delim='\\t', header=true, all_varchar=true, quote='');\n-- ETF CUSIPs identified from the modal NAMEOFISSUER per CUSIP matching ETF-sponsor tokens\n-- (VANGUARD|ISHARES|SPDR|SELECT SECTOR|INVESCO (QQQ|EXCHANGE|ETF|...)|SCHWAB STRATEGIC|\n--  DIMENSIONAL ETF|WISDOMTREE|VANECK|GLOBAL X|PROSHARES|... |ETF TR|EXCHANGE TRADED FD|...)\n-- then hand-verified row-by-row for the finalists.\nSELECT c.FILINGMANAGER_NAME, s.CIK, s.ACCESSION_NUMBER,\n       count(*) AS positions,\n       sum(i.VALUE::DOUBLE) AS total_value,\n       sum(CASE WHEN e.CUSIP IS NOT NULL THEN i.VALUE::DOUBLE ELSE 0 END)\n         / sum(i.VALUE::DOUBLE) AS etf_share\nFROM sub s JOIN cov c USING (ACCESSION_NUMBER)\n     JOIN info i USING (ACCESSION_NUMBER)\n     LEFT JOIN etf e ON e.CUSIP = i.CUSIP\nWHERE s.PERIODOFREPORT='31-MAR-2026' AND s.SUBMISSIONTYPE='13F-HR'\n  AND (i.PUTCALL IS NULL OR i.PUTCALL='')\nGROUP BY 1,2,3 HAVING etf_share >= 0.70 ORDER BY total_value DESC;",
+    "universe_scanned": "8,741 13F-HR filings with PERIODOFREPORT = 31-MAR-2026",
+    "documents_fetched_via": "filingscope.sources.sec_client.SecClient (rate-limited, archived to Layer 0)"
+  },
+  "sha256": {
+    "ria-etf_hirtle_2026q1_primary_doc.xml": "375149d0840f5aec832695043633fca5694c535d3d07b203759a5b79576dcf59",
+    "ria-etf_hirtle_2026q1_infotable.xml": "8ef3838c843fd40b107532871dc2446b34f3dda1ea61303bd5cf7c49f6573910",
+    "ria-etf_contrast_pershing_2026q1_primary_doc.xml": "983412e1170dd9dcf661c03fa98cb2c6df1a70c5213997bb83b9ca494f2a8f59",
+    "ria-etf_contrast_pershing_2026q1_infotable.xml": "dd90778af69fcee4b7d5107e2893686e371d8ce856a62a8ac79fb144e9dc6dcd"
+  }
+}

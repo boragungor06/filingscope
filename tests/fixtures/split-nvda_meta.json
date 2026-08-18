@@ -1,0 +1,158 @@
+{
+  "case": "split-nvda",
+  "reference_section": "8.6 Splits corrupt share-count deltas",
+  "trap": "NVDA executed a 10-for-1 forward stock split effective 2024-06-10 (post-split trading began 2024-06-10). Form 13F reports raw, as-of-quarter-end share counts and never restates a prior quarter. Diffing SSH_PRNAMT for CUSIP 67066G104 from period 2024-03-31 to period 2024-06-30 therefore shows every holder who did nothing at all as having bought 9x more stock (+900%). The tell is that `value` does NOT scale with the share count: value moves only by the split-adjusted price change (+36.7% over the quarter), because the split is share-neutral in dollars. Any ADDED/TRIMMED classifier that diffs raw share counts must first divide the pre-split side by the split factor from a corporate-actions calendar.",
+  "manager": "SOFTBANK GROUP CORP.",
+  "cik": "0001065521",
+  "cusip": "67066G104",
+  "issuer_as_filed": "NVIDIA COR",
+  "title_of_class": "COM",
+  "filings": {
+    "before": {
+      "accession": "0001062993-24-010266",
+      "form": "13F-HR",
+      "report_type": "13F HOLDINGS REPORT",
+      "period_of_report": "2024-03-31",
+      "filed_at": "2024-05-15",
+      "is_amendment": false,
+      "table_entry_total": 24,
+      "table_value_total": 19058019716,
+      "checksum_clean": true,
+      "sum_of_holding_values": 19058019716,
+      "holdings_parsed": 24,
+      "source_urls": {
+        "primary_doc": "https://www.sec.gov/Archives/edgar/data/1065521/000106299324010266/primary_doc.xml",
+        "infotable": "https://www.sec.gov/Archives/edgar/data/1065521/000106299324010266/form13fInfoTable.xml",
+        "index": "https://www.sec.gov/Archives/edgar/data/1065521/000106299324010266/index.json"
+      },
+      "fixture_files": {
+        "primary_doc": "tests/fixtures/split-nvda_softbank_2024q1_primary_doc.xml",
+        "infotable": "tests/fixtures/split-nvda_softbank_2024q1_infotable.xml"
+      },
+      "trimmed": false
+    },
+    "after": {
+      "accession": "0001062993-24-015034",
+      "form": "13F-HR",
+      "report_type": "13F HOLDINGS REPORT",
+      "period_of_report": "2024-06-30",
+      "filed_at": "2024-08-14",
+      "is_amendment": false,
+      "table_entry_total": 24,
+      "table_value_total": 19194117276,
+      "checksum_clean": true,
+      "sum_of_holding_values": 19194117276,
+      "holdings_parsed": 24,
+      "source_urls": {
+        "primary_doc": "https://www.sec.gov/Archives/edgar/data/1065521/000106299324015034/primary_doc.xml",
+        "infotable": "https://www.sec.gov/Archives/edgar/data/1065521/000106299324015034/form13fInfoTable.xml",
+        "index": "https://www.sec.gov/Archives/edgar/data/1065521/000106299324015034/index.json"
+      },
+      "fixture_files": {
+        "primary_doc": "tests/fixtures/split-nvda_softbank_2024q2_primary_doc.xml",
+        "infotable": "tests/fixtures/split-nvda_softbank_2024q2_infotable.xml"
+      },
+      "trimmed": false
+    },
+    "after_amendment": {
+      "accession": "0001062993-24-019049",
+      "form": "13F-HR/A",
+      "report_type": "13F HOLDINGS REPORT",
+      "amendment_no": 1,
+      "amendment_type_as_filed": "NEW HOLDINGS",
+      "period_of_report": "2024-06-30",
+      "filed_at": "2024-11-14",
+      "is_amendment": true,
+      "table_entry_total": 25,
+      "table_value_total": 19911720794,
+      "checksum_clean": true,
+      "holdings_parsed": 25,
+      "source_urls": {
+        "primary_doc": "https://www.sec.gov/Archives/edgar/data/1065521/000106299324019049/primary_doc.xml",
+        "infotable": "https://www.sec.gov/Archives/edgar/data/1065521/000106299324019049/form13fInfoTable.xml",
+        "index": "https://www.sec.gov/Archives/edgar/data/1065521/000106299324019049/index.json"
+      },
+      "fixture_files": {
+        "primary_doc": "tests/fixtures/split-nvda_softbank_2024q2_amendment_primary_doc.xml",
+        "infotable": "tests/fixtures/split-nvda_softbank_2024q2_amendment_infotable.xml"
+      },
+      "trimmed": false,
+      "why_included": "Included so a test cannot pick the wrong authoritative 2024-06-30 record. It is a later, full 25-row restatement of the same period that adds WEBTOON ENTERTAINMENT (94845U105) and trims T-MOBILE, but it reports the SAME NVDA row: 10,512,320 SH / 1,298,692,013. The split evidence is identical whichever 2024Q2 record is treated as authoritative.",
+      "secondary_trap_note": "This amendment declares amendmentType NEW HOLDINGS (per section 8.2 that means 'append only') yet its information table is a complete 25-entry restatement of the whole portfolio, and its tableValueTotal 19,911,720,794 is the total for all 25 entries, not for the one new one. That is a section 8.2 amendment-semantics trap, not the split trap, and is noted only so it is not mistaken for one."
+    }
+  },
+  "the_numbers": {
+    "nvda_shares_2024q1_raw": 1051232,
+    "nvda_shares_2024q2_raw": 10512320,
+    "nvda_share_ratio_raw": 10.0,
+    "nvda_share_ratio_is_exact": "10,512,320 = 1,051,232 x 10 exactly, with no remainder",
+    "naive_share_delta": 9461088,
+    "naive_share_delta_pct": 900.0,
+    "nvda_value_2024q1": 949851186,
+    "nvda_value_2024q2": 1298692013,
+    "nvda_value_ratio": 1.3672584,
+    "value_delta_pct": 36.72584,
+    "implied_price_2024q1": 903.56,
+    "implied_price_2024q2": 123.54,
+    "implied_price_check": "949,851,186 / 1,051,232 = 903.5600 (NVDA close 2024-03-28, pre-split). 1,298,692,013 / 10,512,320 = 123.5400 (NVDA close 2024-06-28, post-split). 903.56 / 123.54 = 7.3140, and 903.56 / (123.54 x 10) = 0.7314, i.e. the split-adjusted price rose 36.73% -- exactly the value ratio.",
+    "split_factor": 10,
+    "split_effective_date": "2024-06-10",
+    "split_adjusted_shares_2024q1": 10512320,
+    "true_share_delta_split_adjusted": 0,
+    "correct_classification": "UNCHANGED (0 shares traded)",
+    "wrong_classification_if_raw": "ADDED / +900%",
+    "portfolio_weight_2024q1_pct": 4.9840,
+    "portfolio_weight_2024q2_pct": 6.7661,
+    "portfolio_weight_note": "NVDA's weight in the portfolio moved from 4.98% to 6.77% -- a price move, not a 10x accumulation. Total portfolio value moved 19,058,019,716 -> 19,194,117,276, i.e. +0.71%, while the raw NVDA share count multiplied by 10."
+  },
+  "why_this_manager": "SoftBank's 13F is a 24-entry portfolio, so the fixture is 11 KB per quarter, and 15 of its 20 distinct CUSIPs carry byte-identical raw share counts in both quarters. That makes the NVDA row a clean, isolated 10x against an otherwise static book: the jump cannot be explained by a portfolio-wide rebase, a units change, or a reporting-basis change, because every other position is unchanged to the share.",
+  "control_positions_identical_in_both_quarters": {
+    "note": "Same accession pair, same manager, raw SSH_PRNAMT identical across 2024-03-31 and 2024-06-30. Any correct split adjustment must leave all of these untouched.",
+    "25445D101_DINGDONG_CAYMAN": 1050000,
+    "25809K105_DOORDASH": 23379,
+    "26916J106_ESS_TECH": 35953699,
+    "30223G102_EXSCIENTIA": 5681818,
+    "378973408_GLOBALSTAR": 4815045,
+    "52567D107_LEMONADE": 11983384,
+    "640979100_NEUMORA": 7646916,
+    "81578P106_SEER": 5135383,
+    "836100107_SOUNDHOUND_AI": 1065924,
+    "87151X101_SYMBOTIC_three_rows": [2000000, 17825312, 20000000],
+    "G01125106_AFYA": 2433323,
+    "G4R20B107_INTER_AND_CO": 64506636,
+    "G6683N103_NU_HOLDINGS": 23343665,
+    "G7823S101_SATELLOGIC": 2582645,
+    "G9470A102_VTEX": 19875188
+  },
+  "genuine_trades_in_the_same_pair": {
+    "note": "The four real position changes, for contrast: they are ordinary-sized deltas, unlike NVDA's exact x10.",
+    "872590104_T_MOBILE_third_row": "39,771,809 -> 33,043,108 (trimmed; the other two T-MOBILE rows, 3,566,400 and 48,751,557, are unchanged)",
+    "46222L108_IONQ": "2,633,795 -> 1,868,246 (trimmed)",
+    "35969L108_FULL_TRUCK_ALLIANCE": "1,458,592 -> 1,522,697 (added)",
+    "00951K104_AIRSPAN_NETWORKS": "13,783,886 -> absent (exited)",
+    "88023B103_TEMPUS_AI": "absent -> 5,405,406 (new)"
+  },
+  "population_corroboration": {
+    "method": "DuckDB read_csv over the SEC bulk 13F datasets 01mar2024-31may2024 (period 2024-03-31) and 01jun2024-31aug2024 (period 2024-06-30). Restricted to CUSIP 67066G104, SSHPRNAMTTYPE = 'SH', PUTCALL empty, and CIKs filing exactly one 13F-HR in each window.",
+    "managers_holding_nvda_in_both_quarters": 3926,
+    "share_ratio_between_9.9_and_10.1": 605,
+    "share_ratio_between_9.99_and_10.01": 244,
+    "share_ratio_exactly_10.000000": 175,
+    "share_ratio_near_1.0_i.e._raw_count_unchanged": 22,
+    "median_share_ratio_all_3926_holders": 10.0027,
+    "median_value_ratio_all_3926_holders": 1.3687,
+    "reading": "The median NVDA holder's RAW share count multiplied by 10.00 while the median value multiplied by only 1.37. Only 22 of 3,926 holders report an unchanged raw share count. A raw-share-delta engine would report that essentially the entire institutional universe bought ~9x more NVDA in one quarter."
+  },
+  "verified": {
+    "checksums_recomputed_from_fixture_xml": true,
+    "sha256": {
+      "split-nvda_softbank_2024q1_primary_doc.xml": "eb14237105164829cf62f5e7a86c241df376a3979c6a210de05bf8d09f67116a",
+      "split-nvda_softbank_2024q1_infotable.xml": "a75478e4dda78f575e82f6db88a37a8029da617d79913260fdc9a03c008e5f3b",
+      "split-nvda_softbank_2024q2_primary_doc.xml": "e8d288bdad945d6e1a888d2edf41fa297f739ecfc7fa2ca939a93539dc182462",
+      "split-nvda_softbank_2024q2_infotable.xml": "f4e0700e6563b9e407b75d77049fc0f0ee9076f61242b122eb1af61e0e3cda8f",
+      "split-nvda_softbank_2024q2_amendment_primary_doc.xml": "419ab24c588449d1fb187fe99ce608b045d5784fbc069968c65705f07e87da7a",
+      "split-nvda_softbank_2024q2_amendment_infotable.xml": "0445935c0f7d6a0119cdef1cdddcbd38832cd95041e7aba26e4836c5fe65f835"
+    },
+    "notes": "All six documents were fetched through SecClient (rate limited, User-Agent'd, Layer 0 archived) and parsed with parse_primary_doc / parse_infotable. No document exceeds 12 KB, so nothing is trimmed and every declared tableEntryTotal / tableValueTotal above is the TRUE value carried by the fixture: entry counts match the parsed holding counts and the sum of holding values equals tableValueTotal for both non-amended filings."
+  }
+}

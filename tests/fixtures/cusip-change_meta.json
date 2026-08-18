@@ -1,0 +1,233 @@
+{
+  "case": "cusip-change",
+  "reference": "institutional-holdings-data-reference (1).md §8.5 — CUSIPs are not stable",
+
+  "trap": {
+    "summary": "TEEKAY TANKERS LTD redomiciled from the Republic of the Marshall Islands to Bermuda effective 2024-10-01. Every share converted one-for-one, the ticker stayed TNK, the NYSE listing was continuous, and 13F filers kept typing the identical nameOfIssuer string. Only the CUSIP changed: Y8565N300 -> G8726X106. Because §8.7 correctly forbids grouping on nameOfIssuer, a CUSIP-keyed quarter-over-quarter diff sees a 100% exit of Y8565N300 and a brand-new position in G8726X106 for every single holder, in the same quarter, with the share count unchanged.",
+    "why_the_cusip_changed": "CUSIP/CINS country prefix. 'Y' is the CINS prefix block for Marshall Islands issuers, 'G' for Bermuda/Channel Islands issuers. A redomiciliation therefore changes the issuer's entire 6-character CUSIP base, not just the issue suffix — the old and new identifiers share no characters, so no string-prefix heuristic will link them.",
+    "consequence": "Without a CUSIP-history table, the exits panel shows 203 managers 'exiting' TNK and the new-buys panel shows 236 managers 'initiating' TNK for the same corporate event. Both are false. Note also that this is NOT the reverse-split flavour of a CUSIP change (e.g. CHARGEPOINT 15961R105 -> 15961R303) where the issuer base is preserved and share counts scale — here the base changes and the share count is untouched, so a split-adjustment calendar (§8.6) does not catch it either."
+  },
+
+  "security": {
+    "issuer": "TEEKAY TANKERS LTD",
+    "issuer_cik": "0001419945",
+    "ticker": "TNK",
+    "exchange": "NYSE (continuous through the event)",
+    "old_cusip": "Y8565N300",
+    "old_jurisdiction": "Republic of the Marshall Islands (CINS prefix Y)",
+    "new_cusip": "G8726X106",
+    "new_jurisdiction": "Bermuda (CINS prefix G)",
+    "corporate_action": "Redomiciliation / continuance as a Bermuda exempted company",
+    "effective_date": "2024-10-01",
+    "conversion_ratio": "1-for-1",
+    "quarter_it_changed": "Between period 2024-09-30 (still Y8565N300) and period 2024-12-31 (already G8726X106) — i.e. holders' Q4 2024 13F, filed Jan-Feb 2025.",
+    "sec_primary_sources": {
+      "6-K": "https://www.sec.gov/Archives/edgar/data/1419945/000119312524230158/d871972d6k.htm",
+      "8-A12B/A": "https://www.sec.gov/Archives/edgar/data/1419945/000119312524230170/d872539d8a12ba.htm",
+      "quote": "\"On October 1, 2024, Teekay Tankers Ltd. (‘Teekay Tankers (Marshall Islands)’) was domesticated from the Republic of the Marshall Islands and continued as a Bermuda exempted company ... all of the shares ... automatically converted by operation of law into Class A common shares ... on a one-for-one basis. The Class A Common Shares of Teekay Tankers (Bermuda) are listed on the New York Stock Exchange under the same ticker symbol, TNK.\"",
+      "corroboration": "data.sec.gov/submissions/CIK0001419945.json now reports stateOfIncorporation 'D0' (Bermuda). The affiliate TEEKAY CORP LTD (CIK 0000911971) redomiciled on the same date; its EDGAR formerNames shows 'TEEKAY CORP' ending 2024-10-01."
+    },
+    "sibling_security_same_event": {
+      "issuer": "TEEKAY CORPORATION -> TEEKAY CORPORATION LTD",
+      "issuer_cik": "0000911971",
+      "ticker": "TK",
+      "old_cusip": "Y8564W103",
+      "new_cusip": "G8726T105",
+      "note": "Same 2024-10-01 redomiciliation. Included because a §8.5 rule should catch both legs of one corporate event, and because here the free-text name ALSO changed ('CORPORATION' -> 'CORPORATION LTD'), which defeats naive name-matching as a fallback."
+    }
+  },
+
+  "false_exit_manager": {
+    "cik": "0001344717",
+    "manager": "Estabrook Capital Management",
+    "form": "13F-HR",
+    "why_chosen": "Held exactly 1,200 shares of TNK, unchanged, in every one of the nine quarters from 2024-06-30 through 2026-06-30. The manager did nothing at all; only the identifier moved. Portfolio is 348-380 rows, so both fixture documents are ~190 KB and need no trimming.",
+    "before": {
+      "accession": "0001344717-24-000022",
+      "period": "2024-09-30",
+      "filed": "2024-11-13",
+      "row_num": 313,
+      "nameOfIssuer": "TEEKAY TANKERS LTD CL A",
+      "titleOfClass": "COMMON",
+      "cusip": "Y8565N300",
+      "value": 69900,
+      "sshPrnamt": 1200,
+      "sshPrnamtType": "SH",
+      "investmentDiscretion": "SOLE",
+      "votingAuthority": {"sole": 1200, "shared": 0, "none": 0},
+      "implied_price": 58.25
+    },
+    "after": {
+      "accession": "0001344717-25-000002",
+      "period": "2024-12-31",
+      "filed": "2025-02-13",
+      "row_num": 301,
+      "nameOfIssuer": "TEEKAY TANKERS LTD CL A",
+      "titleOfClass": "COMMON",
+      "cusip": "G8726X106",
+      "value": 47748,
+      "sshPrnamt": 1200,
+      "sshPrnamtType": "SH",
+      "investmentDiscretion": "SOLE",
+      "votingAuthority": {"sole": 1200, "shared": 0, "none": 0},
+      "implied_price": 39.79
+    },
+    "identical_across_the_change": [
+      "nameOfIssuer: 'TEEKAY TANKERS LTD CL A' (byte-identical)",
+      "titleOfClass: 'COMMON'",
+      "sshPrnamt: 1200 -> 1200 (delta 0)",
+      "sshPrnamtType: SH",
+      "investmentDiscretion: SOLE",
+      "votingAuthority sole/shared/none: 1200/0/0"
+    ],
+    "only_difference": "cusip Y8565N300 -> G8726X106; value 69,900 -> 47,748 is pure price ($58.25 -> $39.79 implied, matching TNK's actual Q3->Q4 2024 decline), not a position change.",
+    "full_holding_history_from_edgar": [
+      {"period": "2024-06-30", "accession": "0001344717-24-000005", "cusip": "Y8565N300", "value": 82572, "shares": 1200},
+      {"period": "2024-09-30", "accession": "0001344717-24-000022", "cusip": "Y8565N300", "value": 69900, "shares": 1200},
+      {"period": "2024-12-31", "accession": "0001344717-25-000002", "cusip": "G8726X106", "value": 47748, "shares": 1200},
+      {"period": "2025-03-31", "accession": "0001344717-25-000004", "cusip": "G8726X106", "value": 45924, "shares": 1200},
+      {"period": "2025-06-30", "accession": "0001344717-25-000011", "cusip": "G8726X106", "value": 50064, "shares": 1200},
+      {"period": "2025-09-30", "accession": "0001344717-25-000014", "cusip": "G8726X106", "value": 60660, "shares": 1200},
+      {"period": "2025-12-31", "accession": "0001344717-26-000002", "cusip": "G8726X106", "value": 64104, "shares": 1200},
+      {"period": "2026-03-31", "accession": "0001344717-26-000003", "cusip": "G8726X106", "value": 87984, "shares": 1200},
+      {"period": "2026-06-30", "accession": "0001344717-26-000007", "cusip": "G8726X106", "value": 77844, "shares": 1200}
+    ]
+  },
+
+  "fixtures": [
+    {
+      "role": "before — last quarter under the OLD cusip",
+      "cik": "0001344717",
+      "manager": "Estabrook Capital Management",
+      "accession": "0001344717-24-000022",
+      "period": "2024-09-30",
+      "form": "13F-HR",
+      "report_type": "13F HOLDINGS REPORT",
+      "filed": "2024-11-13",
+      "signature_date": "2024-11-13",
+      "form_13f_file_number": "028-11540",
+      "source_urls": {
+        "index": "https://www.sec.gov/Archives/edgar/data/1344717/000134471724000022/index.json",
+        "primary_doc": "https://www.sec.gov/Archives/edgar/data/1344717/000134471724000022/primary_doc.xml",
+        "infotable": "https://www.sec.gov/Archives/edgar/data/1344717/000134471724000022/13f3q24.xml"
+      },
+      "files": {
+        "primary_doc": "tests/fixtures/cusip-change_teekay_2024q3_primary_doc.xml",
+        "infotable": "tests/fixtures/cusip-change_teekay_2024q3_infotable.xml"
+      },
+      "trimmed": false,
+      "bytes": {"primary_doc": 1911, "infotable": 191090},
+      "declared": {
+        "tableEntryTotal": 360,
+        "tableValueTotal": 670668998,
+        "otherIncludedManagersCount": 0,
+        "isConfidentialOmitted": false,
+        "provideInfoForInstruction5": "N"
+      },
+      "checksum_clean": {
+        "rows_parsed": 360,
+        "entry_total_declared": 360,
+        "value_sum_parsed": 670668998,
+        "value_total_declared": 670668998,
+        "check_filing_warnings": [],
+        "note": "store.staging.check_filing() returns zero warnings on this fixture. Values are in whole dollars (post-2023Q3 rule, §8.1)."
+      }
+    },
+    {
+      "role": "after — first quarter under the NEW cusip",
+      "cik": "0001344717",
+      "manager": "Estabrook Capital Management",
+      "accession": "0001344717-25-000002",
+      "period": "2024-12-31",
+      "form": "13F-HR",
+      "report_type": "13F HOLDINGS REPORT",
+      "filed": "2025-02-13",
+      "signature_date": "2025-02-13",
+      "form_13f_file_number": "028-11540",
+      "source_urls": {
+        "index": "https://www.sec.gov/Archives/edgar/data/1344717/000134471725000002/index.json",
+        "primary_doc": "https://www.sec.gov/Archives/edgar/data/1344717/000134471725000002/primary_doc.xml",
+        "infotable": "https://www.sec.gov/Archives/edgar/data/1344717/000134471725000002/4q2413f.xml"
+      },
+      "files": {
+        "primary_doc": "tests/fixtures/cusip-change_teekay_2024q4_primary_doc.xml",
+        "infotable": "tests/fixtures/cusip-change_teekay_2024q4_infotable.xml"
+      },
+      "trimmed": false,
+      "bytes": {"primary_doc": 1911, "infotable": 184658},
+      "declared": {
+        "tableEntryTotal": 348,
+        "tableValueTotal": 648627727,
+        "otherIncludedManagersCount": 0,
+        "isConfidentialOmitted": false,
+        "provideInfoForInstruction5": "N"
+      },
+      "checksum_clean": {
+        "rows_parsed": 348,
+        "entry_total_declared": 348,
+        "value_sum_parsed": 648627727,
+        "value_total_declared": 648627727,
+        "check_filing_warnings": [],
+        "note": "store.staging.check_filing() returns zero warnings on this fixture."
+      }
+    }
+  ],
+
+  "proof_inside_the_two_fixtures": {
+    "method": "Diff the two fixture information tables keyed on CUSIP, exactly as a naive exits/new-buys panel would.",
+    "distinct_cusips_2024q3": 359,
+    "rows_2024q3": 360,
+    "distinct_cusips_2024q4": 348,
+    "rows_2024q4": 348,
+    "naive_exits_reported": 16,
+    "naive_new_positions_reported": 5,
+    "false_positives_from_this_one_corporate_action": {
+      "exit_side": "Y8565N300 TEEKAY TANKERS LTD CL A, 1,200 sh, $69,900 — 1 of the 16 reported exits (6.3%)",
+      "new_side": "G8726X106 TEEKAY TANKERS LTD CL A, 1,200 sh, $47,748 — 1 of the 5 reported new positions (20.0%)"
+    },
+    "name_matched_pairs_across_the_exit_new_boundary": [
+      {"old_cusip": "Y8565N300", "new_cusip": "G8726X106", "nameOfIssuer": "TEEKAY TANKERS LTD CL A"}
+    ],
+    "note": "The Teekay pair is the ONLY exit/new pair in this filing whose nameOfIssuer strings match, so the fixture is unambiguous: a correct §8.5 rule must suppress exactly one exit and exactly one initiation here and leave the other 15 exits and 4 initiations alone."
+  },
+
+  "market_wide_evidence_from_the_bulk_datasets": {
+    "method": "DuckDB read_csv over data/bulk/*/INFOTABLE.tsv joined to SUBMISSION.tsv, restricted to SUBMISSIONTYPE='13F-HR' and the dominant PERIODOFREPORT of each dataset, aggregated to (period, CIK, CUSIP). Bulk datasets available locally cover periods 2022-12-31, 2024-06-30 and 2026-03-31 — the redomiciliation falls between the latter two.",
+    "TEEKAY_TANKERS": {
+      "holders_of_Y8565N300_at_2024-06-30": 203,
+      "holders_of_Y8565N300_at_2026-03-31": 0,
+      "holders_of_G8726X106_at_2024-06-30": 0,
+      "holders_of_G8726X106_at_2026-03-31": 236,
+      "managers_holding_BOTH_old_before_and_new_after": 113,
+      "sum_of_as_filed_VALUE_Y8565N300_2024-06-30": 1174585000.0,
+      "sum_of_as_filed_VALUE_G8726X106_2026-03-31": 1475450000.0,
+      "sum_shares_Y8565N300_2024-06-30": 18578060,
+      "sum_shares_G8726X106_2026-03-31": 20358820,
+      "holders_of_Y8565N300_at_2022-12-31": 149,
+      "holders_of_G8726X106_at_2022-12-31": 0,
+      "interpretation": "Zero overlap in either direction: not one manager reports both identifiers in the same period, in any of the three datasets. 113 managers sit on both sides of the swap — a CUSIP-keyed diff scores each of them as a full exit AND a fresh initiation for the same unbroken position."
+    },
+    "TEEKAY_CORPORATION": {
+      "holders_of_Y8564W103_at_2024-06-30": 181,
+      "holders_of_G8726T105_at_2026-03-31": 185,
+      "managers_holding_BOTH": 104,
+      "holders_of_Y8564W103_at_2026-03-31": 0,
+      "holders_of_G8726T105_at_2024-06-30": 0
+    },
+    "caveat": "The summed VALUE figures mix filers who still report in thousands (§8.1), so treat them as as-filed sums, not as clean dollar market values. The holder counts and share counts are unaffected."
+  },
+
+  "corroborating_manager_checked_at_adjacent_quarters": {
+    "cik": "0001723397",
+    "manager": "Steward Partners Investment Advisory, LLC",
+    "2024-09-30": {"accession": "0001723397-24-000008", "cusip": "Y8565N300", "value": 229097, "shares": 3933},
+    "2024-12-31": {"accession": "0001723397-25-000001", "cusip": "G8726X106", "value": 167874, "shares": 4219},
+    "note": "Independent second filer showing the same Y8565N300 -> G8726X106 swap across exactly the 2024Q3/2024Q4 boundary. Their filings are NOT saved as fixtures (3,753 / 3,968 rows); the numbers are recorded here only as corroboration."
+  },
+
+  "how_to_reproduce": {
+    "discovery_sql": "Build pos(period,cik,cusip,name,value,shares) from each bulk dataset; then take CUSIPs with >=40 holders present in 2024Q2 but absent in 2026Q1 (old-only) and vice-versa (new-only), join on the first token of the normalised nameOfIssuer with jaro_winkler_similarity > 0.75, and rank by the count of CIKs appearing on both sides. TEEKAY TANKERS LTD surfaces with an identical issuer-name string on both sides and 113 overlapping managers.",
+    "confirmation": "filingscope.sources.live_edgar.iter_filings(client, 1344717) + resolve_documents + parse_infotable over periods 2024-06-30 .. 2026-06-30, filtering rows whose nameOfIssuer contains 'TEEKAY'. All nine quarters return 1,200 shares; the CUSIP flips exactly once, between 2024-09-30 and 2024-12-31.",
+    "all_fetches": "Every SEC document referenced here was fetched through filingscope.sources.sec_client.SecClient (rate-limited, User-Agent'd) and is in the Layer 0 archive. No aggregator was contacted."
+  }
+}

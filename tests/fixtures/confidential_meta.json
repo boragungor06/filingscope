@@ -1,0 +1,211 @@
+{
+  "case": "confidential",
+  "title": "Confidential treatment - withheld positions (reference sec. 4 Tier 3, sec. 8)",
+  "trap": "A 13F-HR whose summary page sets isConfidentialOmitted=true declares a tableEntryTotal / tableValueTotal that the accompanying information table does not contain. Norges Bank files a single placeholder infoTable row (nameOfIssuer 'NA', cusip '000000000', value 0, sshPrnamt 0) while the cover page claims hundreds of billions of dollars across ~1,500-1,750 line items. Any engine that (a) sums the information table and calls it the portfolio, or (b) trusts tableValueTotal and presents the portfolio as complete, is silently wrong. Neither number is usable alone: the disclosed value is $0 and the declared value is $712bn. The withheld positions are revealed roughly one year later by a 13F-HR/A with amendmentType=NEW HOLDINGS and confDeniedExpired=true, for the SAME periodOfReport.",
+  "why_this_filing": "This is the extreme end of the trap: 100% of the portfolio is withheld, so the failure mode is unambiguous rather than a judgement call, AND the matching reveal amendment exists and reconciles to the dollar. The engine must never present the 2025-03-31 or 2026-03-31 filing as a complete portfolio.",
+
+  "manager": {
+    "name": "NORGES BANK",
+    "cik": "0001374170",
+    "form_13f_file_number": "028-12187",
+    "note": "Norway's central bank / Government Pension Fund Global (NBIM). It is the single largest 13F filer by value and it has withheld its entire information table under a standing confidential-treatment request coordinated with SEC staff (see additionalInformation on the cover page)."
+  },
+
+  "filings": [
+    {
+      "role": "withheld_original",
+      "accession": "0001374170-25-000049",
+      "form": "13F-HR",
+      "period_of_report": "2025-03-31",
+      "filed_at": "2025-05-13",
+      "is_confidential_omitted": true,
+      "is_amendment": false,
+      "declared_table_entry_total": 1743,
+      "declared_table_value_total": 712472908814,
+      "actual_infotable_rows": 1,
+      "actual_infotable_value_sum": 0,
+      "row_gap": 1742,
+      "value_gap_usd": 712472908814,
+      "pct_of_declared_value_disclosed": 0.0,
+      "placeholder_row": {
+        "nameOfIssuer": "NA",
+        "titleOfClass": "NA",
+        "cusip": "000000000",
+        "value": 0,
+        "sshPrnamt": 0,
+        "sshPrnamtType": "SH",
+        "investmentDiscretion": "SOLE",
+        "otherManager": "0",
+        "votingAuthority": {"Sole": 0, "Shared": 0, "None": 0}
+      },
+      "source_urls": {
+        "index": "https://www.sec.gov/Archives/edgar/data/1374170/000137417025000049/index.json",
+        "primary_doc": "https://www.sec.gov/Archives/edgar/data/1374170/000137417025000049/primary_doc.xml",
+        "infotable": "https://www.sec.gov/Archives/edgar/data/1374170/000137417025000049/Q1_2025_0.xml"
+      },
+      "fixture_files": {
+        "primary_doc": "tests/fixtures/confidential_norges_2025q1_withheld_primary_doc.xml",
+        "infotable": "tests/fixtures/confidential_norges_2025q1_withheld_infotable.xml"
+      },
+      "trimmed": false,
+      "sha256": {
+        "primary_doc": "b22d23944035749bedb06bfd7c6ecb422eb03be978652c619f6253683ed27a27",
+        "infotable": "fbfdd86d792015423cb46e3889123c357c210e49c0ca6322dbd1be8cb165ca77"
+      }
+    },
+    {
+      "role": "revealing_amendment",
+      "accession": "0001374170-26-000021",
+      "form": "13F-HR/A",
+      "period_of_report": "2025-03-31",
+      "filed_at": "2026-05-11",
+      "is_confidential_omitted": null,
+      "is_amendment": true,
+      "amendment_no": 1,
+      "amendment_type": "NEW HOLDINGS",
+      "conf_denied_expired": true,
+      "date_denied_expired": "2026-05-15",
+      "date_reported": "2025-05-13",
+      "reason_for_non_confidentiality": "Confidential Treatment Expired",
+      "declared_table_entry_total": 1743,
+      "declared_table_value_total": 712472908814,
+      "actual_infotable_rows": 1743,
+      "actual_infotable_value_sum": 712472908814,
+      "row_gap": 0,
+      "value_gap_usd": 0,
+      "distinct_cusips": 1743,
+      "option_rows": 0,
+      "days_after_original": 363,
+      "largest_revealed_positions": [
+        {"nameOfIssuer": "APPLE INC", "cusip": "037833100", "value": 40394805640, "sshPrnamt": 181852094},
+        {"nameOfIssuer": "MICROSOFT CORP", "cusip": "594918104", "value": 37598760586, "sshPrnamt": 100159196},
+        {"nameOfIssuer": "NVIDIA CORPORATION", "cusip": "67066G104", "value": 33785396676, "sshPrnamt": 311730916},
+        {"nameOfIssuer": "AMAZON COM INC", "cusip": "023135106", "value": 23275265508, "sshPrnamt": 122333993},
+        {"nameOfIssuer": "ALPHABET INC", "cusip": "02079K305", "value": 21038854887, "sshPrnamt": 136050536}
+      ],
+      "source_urls": {
+        "index": "https://www.sec.gov/Archives/edgar/data/1374170/000137417026000021/index.json",
+        "primary_doc": "https://www.sec.gov/Archives/edgar/data/1374170/000137417026000021/primary_doc.xml",
+        "infotable": "https://www.sec.gov/Archives/edgar/data/1374170/000137417026000021/Q1_2025.xml"
+      },
+      "fixture_files": {
+        "primary_doc": "tests/fixtures/confidential_norges_2025q1_revealed_amendment_primary_doc.xml",
+        "infotable": "tests/fixtures/confidential_norges_2025q1_revealed_amendment_infotable.xml"
+      },
+      "trimmed": false,
+      "trim_note": "Not trimmed. The information table is 848,611 bytes, under the 5 MB threshold, so all 1,743 <infoTable> elements are present verbatim and the tableEntryTotal / tableValueTotal checksums reconcile exactly against the fixture.",
+      "sha256": {
+        "primary_doc": "61f852d3c9a2295fab38e2d78c915c3261e34aff0baa7ed2a6bf6c7b63f66bc2",
+        "infotable": "7693e6b07c7f33521660556844ffc595167a1dce8f14048de421b55a6ac9bd76"
+      }
+    },
+    {
+      "role": "withheld_still_outstanding",
+      "accession": "0001374170-26-000023",
+      "form": "13F-HR",
+      "period_of_report": "2026-03-31",
+      "filed_at": "2026-05-11",
+      "is_confidential_omitted": true,
+      "is_amendment": false,
+      "declared_table_entry_total": 1507,
+      "declared_table_value_total": 864690921985,
+      "actual_infotable_rows": 1,
+      "actual_infotable_value_sum": 0,
+      "row_gap": 1506,
+      "value_gap_usd": 864690921985,
+      "pct_of_declared_value_disclosed": 0.0,
+      "note": "As of the fixture capture date (2026-08-17) no amendment for period 2026-03-31 exists. Norges Bank's own history says one will arrive around 2027-05: the 2024-03-31 original was amended 2025-05-14 (0001374170-25-000050), the 2024-09-30 original was amended 2025-11-12 (0001374170-25-000102), and the 2025-03-31 original was amended 2026-05-11. A regression test must therefore treat a still-unrevealed confidential filing as incomplete-and-pending, not as a manager holding nothing.",
+      "source_urls": {
+        "index": "https://www.sec.gov/Archives/edgar/data/1374170/000137417026000023/index.json",
+        "primary_doc": "https://www.sec.gov/Archives/edgar/data/1374170/000137417026000023/primary_doc.xml",
+        "infotable": "https://www.sec.gov/Archives/edgar/data/1374170/000137417026000023/Q1_2026_0.xml"
+      },
+      "fixture_files": {
+        "primary_doc": "tests/fixtures/confidential_norges_2026q1_withheld_primary_doc.xml",
+        "infotable": "tests/fixtures/confidential_norges_2026q1_withheld_infotable.xml"
+      },
+      "trimmed": false,
+      "sha256": {
+        "primary_doc": "bd1faff851b339070a4da58ebb0801fc41b1807feac8e152ab367c7b2ad4f3e5",
+        "infotable": "fbfdd86d792015423cb46e3889123c357c210e49c0ca6322dbd1be8cb165ca77"
+      }
+    }
+  ],
+
+  "proof": {
+    "statement": "The 2026-05-11 amendment reveals EXACTLY what the 2025-05-13 original withheld, to the dollar and to the row.",
+    "original_declared_entries": 1743,
+    "original_disclosed_entries": 1,
+    "amendment_disclosed_entries": 1743,
+    "original_declared_value_usd": 712472908814,
+    "original_disclosed_value_usd": 0,
+    "amendment_disclosed_value_usd": 712472908814,
+    "reconciliation": "1743 declared == 1743 revealed; 712472908814 declared == 712472908814 revealed; residual 0",
+    "note_on_placeholder": "The 'NA' / '000000000' row is not a parse failure. It is what Norges Bank literally files, and Layer 1 must stage it verbatim (no dropping, no correction). The two withheld infotable fixtures are byte-identical (sha256 fbfdd86d...) because Norges files the same placeholder table every quarter, which is itself a useful assertion."
+  },
+
+  "cover_page_additional_information_verbatim": "Norges Bank has submitted its Form 13F to the Securities and Exchange Commission pursuant to a request for confidential treatment. This action is consistent with discussions between Norges Bank and the Staff of the Securities and Exchange Commission to coordinate the reporting required under Section 13(f) with the extensive public disclosure requirements under Norwegian law applying to Norges Bank. Collateral received through secured lending and borrowing transactions in the form of securities, where Norges Bank has the right to sell or pledge the security, is not recognized in its balance sheet unless reinvested. Correspondingly, such collateral is not reflected in our 13F reporting.",
+
+  "current_engine_behaviour_at_capture": {
+    "note": "Observed by running the existing parsers plus store.staging.check_filing against these fixtures. Recorded as a baseline, not as an endorsement.",
+    "0001374170-25-000049": {
+      "check_filing.warnings": ["confidential_treatment: positions withheld from this filing"],
+      "check_filing.rows_parsed": 1,
+      "check_filing.value_sum_parsed": 0,
+      "check_filing.ok": false,
+      "entry_total_matches": false,
+      "value_total_matches": false
+    },
+    "0001374170-26-000021": {
+      "check_filing.warnings": [],
+      "check_filing.rows_parsed": 1743,
+      "check_filing.value_sum_parsed": 712472908814,
+      "check_filing.ok": true,
+      "entry_total_matches": true,
+      "value_total_matches": true
+    },
+    "0001374170-26-000023": {
+      "check_filing.warnings": ["confidential_treatment: positions withheld from this filing"],
+      "check_filing.rows_parsed": 1,
+      "check_filing.value_sum_parsed": 0,
+      "check_filing.ok": false,
+      "entry_total_matches": false,
+      "value_total_matches": false
+    },
+    "gap_observed": "check_filing does NOT flag the placeholder row itself. cusip '000000000' passes is_wellformed_cusip and sshPrnamt 0 is not None, so bad_cusips == 0 and missing_quantity == 0. A portfolio consisting solely of a zero-value 'NA' row would therefore reach Layer 2 as if it were a real one-position portfolio. Only the is_confidential_omitted flag distinguishes it."
+  },
+
+  "prevalence_in_bulk_datasets": {
+    "method": "DuckDB over data/bulk/<slug>/{SUBMISSION,COVERPAGE,SUMMARYPAGE,INFOTABLE}.tsv",
+    "2023q1": {"holdings_filings": 7522, "isConfidentialOmitted_Y": 93, "distinct_managers": 93, "reveal_amendments_confDeniedExpired_Y": 20},
+    "01jun2024-31aug2024": {"holdings_filings": 8125, "isConfidentialOmitted_Y": 114, "distinct_managers": 81, "reveal_amendments_confDeniedExpired_Y": 16},
+    "01mar2026-31may2026": {"holdings_filings": 9716, "isConfidentialOmitted_Y": 99, "distinct_managers": 90, "reveal_amendments_confDeniedExpired_Y": 25},
+    "comment": "Roughly 1% of holdings filings withhold positions, and the flag is empty (not 'N') on ~25-30% of filings, so absence of the flag must never be read as 'complete'.",
+    "other_confirmed_managers_with_this_pattern": [
+      "FARALLON CAPITAL MANAGEMENT LLC (0000909661)",
+      "HBK INVESTMENTS L P (0001011443)",
+      "OCONNOR / UBS ASSET MANAGEMENT AMERICAS (0001132716)",
+      "Davidson Kempner Capital Management LP (0001595082)",
+      "Taconic Capital Advisors LP (0001390113)",
+      "Blackstone Inc. (0001393818)",
+      "Capula Management Ltd (0001557017)",
+      "ICAHN CARL C (0000921669)",
+      "Biglari Capital Corp. (0001334429)"
+    ]
+  },
+
+  "what_the_regression_test_should_prove": [
+    "A filing with isConfidentialOmitted=true is never presented as a complete portfolio.",
+    "Portfolio value for accession 0001374170-25-000049 is not reported as $0 (the information-table sum) nor as $712,472,908,814 (the declared total) without an explicit incomplete/withheld marker.",
+    "The declared-vs-parsed gap is surfaced: 1,743 declared entries vs 1 parsed row; $712,472,908,814 declared vs $0 parsed.",
+    "The 'NA' / cusip 000000000 / value 0 placeholder row is staged verbatim at Layer 1 and is not counted as a real holding downstream.",
+    "Applying 13F-HR/A 0001374170-26-000021 (amendmentType=NEW HOLDINGS, confDeniedExpired=true) to period 2025-03-31 yields 1,743 holdings totalling $712,472,908,814, and does NOT double-count against the placeholder row from the original.",
+    "NEW HOLDINGS is treated as append, not replace (reference sec. 8.2) - here append and replace happen to coincide numerically because the original disclosed nothing, so a test must assert the semantics, not just the total."
+  ],
+
+  "provenance": {
+    "fetched_via": "filingscope.sources.sec_client.SecClient (rate-limited, User-Agent set, Layer 0 archived); documents located with filingscope.sources.live_edgar.resolve_documents",
+    "captured_on": "2026-08-17",
+    "aggregators_used": "none - SEC primary sources only"
+  }
+}

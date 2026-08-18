@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<edgarSubmission xmlns="http://www.sec.gov/edgar/thirteenffiler" xmlns:com="http://www.sec.gov/edgar/common">
+  <schemaVersion>X0202</schemaVersion>
+  <headerData>
+    <submissionType>13F-NT</submissionType>
+    <filerInfo>
+      <liveTestFlag>LIVE</liveTestFlag>
+      <flags>
+        <confirmingCopyFlag>false</confirmingCopyFlag>
+        <returnCopyFlag>false</returnCopyFlag>
+        <overrideInternetFlag>false</overrideInternetFlag>
+      </flags>
+      <filer>
+        <credentials>
+          <cik>0001385495</cik>
+          <ccc>XXXXXXXX</ccc>
+        </credentials>
+      </filer>
+      <periodOfReport>03-31-2026</periodOfReport>
+    </filerInfo>
+  </headerData>
+  <formData>
+    <coverPage>
+      <reportCalendarOrQuarter>03-31-2026</reportCalendarOrQuarter>
+      <filingManager>
+        <name>FIAM LLC</name>
+        <address>
+          <com:street1>900 SALEM STREET</com:street1>
+          <com:city>SMITHFIELD</com:city>
+          <com:stateOrCountry>RI</com:stateOrCountry>
+          <com:zipCode>02917</com:zipCode>
+        </address>
+      </filingManager>
+      <reportType>13F NOTICE</reportType>
+      <form13FFileNumber>028-12282</form13FFileNumber>
+      <crdNumber>000133196</crdNumber>
+      <secFileNumber>801-63658</secFileNumber>
+      <otherManagersInfo>
+        <otherManager>
+          <cik>0000315066</cik>
+          <form13FFileNumber>028-00451</form13FFileNumber>
+          <name>FMR LLC</name>
+        </otherManager>
+      </otherManagersInfo>
+      <provideInfoForInstruction5>N</provideInfoForInstruction5>
+    </coverPage>
+    <signatureBlock>
+      <name>Stephanie J. Brown</name>
+      <title>Chief Compliance Officer, Fidelity Management &amp; Research Co</title>
+      <phone>603-791-1558</phone>
+      <signature>Stephanie J. Brown</signature>
+      <city>Merrimack</city>
+      <stateOrCountry>NH</stateOrCountry>
+      <signatureDate>05-15-2026</signatureDate>
+    </signatureBlock>
+  </formData>
+</edgarSubmission>

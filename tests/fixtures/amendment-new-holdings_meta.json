@@ -1,0 +1,229 @@
+{
+  "case": "amendment-new-holdings",
+  "reference_section": "8.2 Amendments are two different operations",
+  "trap": "amendmentType RESTATEMENT REPLACES the original filing; amendmentType NEW HOLDINGS APPENDS to it. A pipeline that keeps 'the most recent filing per (cik, period)' silently drops the whole original portfolio when the amendment is NEW HOLDINGS. A pipeline that unions every filing for the period double-counts when the amendment is a RESTATEMENT. Both behaviours are exercised by the fixtures below, which are two real 2026-Q1 filings sets from the same bulk window.",
+  "trimmed": false,
+  "trim_note": "No fixture was trimmed. The largest document is 671,523 bytes (ExodusPoint original information table), well under the 5 MB threshold. Every declared tableEntryTotal / tableValueTotal below was verified equal to the parsed row count and the sum of parsed <value> elements, so a checksum test can assert on the fixtures directly.",
+
+  "primary_case": {
+    "label": "NEW HOLDINGS — appends",
+    "cik": "0001736225",
+    "manager": "ExodusPoint Capital Management, LP",
+    "period": "2026-03-31",
+    "why_this_one": "The amendment's own cover page states the append semantics in words, and its holdings are provably disjoint from the original at CUSIP level, so 'correct combined = original + amendment' is not an assumption.",
+    "cover_page_note_verbatim": "This Amendment No. 1 to Form 13F-HR is being filed to add holdings that were inadvertently omitted from the original Form 13F filing. This Amendment does not amend previously reported holdings.",
+    "filings": [
+      {
+        "role": "original",
+        "accession": "0001736225-26-000006",
+        "form": "13F-HR",
+        "filed": "2026-05-14",
+        "is_amendment": null,
+        "amendment_no": null,
+        "amendment_type": null,
+        "declared_tableEntryTotal": 1454,
+        "declared_tableValueTotal": 12396161314,
+        "parsed_rows": 1454,
+        "parsed_value_sum": 12396161314,
+        "distinct_cusips": 1390,
+        "option_rows": 91,
+        "primary_doc_url": "https://www.sec.gov/Archives/edgar/data/1736225/000173622526000006/primary_doc.xml",
+        "infotable_url": "https://www.sec.gov/Archives/edgar/data/1736225/000173622526000006/infoTable_2026_1.xml",
+        "index_url": "https://www.sec.gov/Archives/edgar/data/1736225/000173622526000006/index.json",
+        "fixture_primary_doc": "tests/fixtures/amendment-new-holdings_exoduspoint_2026q1_original_primary_doc.xml",
+        "fixture_infotable": "tests/fixtures/amendment-new-holdings_exoduspoint_2026q1_original_infotable.xml"
+      },
+      {
+        "role": "amendment",
+        "accession": "0001736225-26-000007",
+        "form": "13F-HR/A",
+        "filed": "2026-05-15",
+        "is_amendment": true,
+        "amendment_no": 1,
+        "amendment_type": "NEW HOLDINGS",
+        "declared_tableEntryTotal": 41,
+        "declared_tableValueTotal": 196247520,
+        "parsed_rows": 41,
+        "parsed_value_sum": 196247520,
+        "distinct_cusips": 40,
+        "option_rows": 1,
+        "primary_doc_url": "https://www.sec.gov/Archives/edgar/data/1736225/000173622526000007/primary_doc.xml",
+        "infotable_url": "https://www.sec.gov/Archives/edgar/data/1736225/000173622526000007/infoTable_2026_1.xml",
+        "index_url": "https://www.sec.gov/Archives/edgar/data/1736225/000173622526000007/index.json",
+        "fixture_primary_doc": "tests/fixtures/amendment-new-holdings_exoduspoint_2026q1_amendment_primary_doc.xml",
+        "fixture_infotable": "tests/fixtures/amendment-new-holdings_exoduspoint_2026q1_amendment_infotable.xml"
+      }
+    ],
+    "proof": {
+      "cusip_overlap_original_vs_amendment": 0,
+      "full_key_overlap_cusip_putcall_discretion_othermanager": 0,
+      "correct_combined_rows": 1495,
+      "correct_combined_value": 12592408834,
+      "wrong_latest_filing_wins_rows": 41,
+      "wrong_latest_filing_wins_value": 196247520,
+      "rows_dropped_by_latest_wins": 1454,
+      "value_dropped_by_latest_wins": 12396161314,
+      "pct_of_portfolio_dropped_by_latest_wins": 98.44,
+      "note": "Because the two row sets are disjoint, appending is provably lossless and non-duplicating: 1454 + 41 = 1495 rows and $12,396,161,314 + $196,247,520 = $12,592,408,834. 'Keep the latest filing' returns 41 rows / $196,247,520 and loses 98.44% of the reported portfolio. Naive dedupe on CUSIP would also return 1495 here, so a test must additionally use the RESTATEMENT case below to catch the opposite error."
+    },
+    "period_filing_census": "EDGAR holds exactly two 13F filings for CIK 0001736225 / period 2026-03-31: the original and this one NEW HOLDINGS amendment. There is no later restatement that would change the expected answer."
+  },
+
+  "contrast_case": {
+    "label": "RESTATEMENT — replaces (chain of two)",
+    "cik": "0000949509",
+    "manager": "OAKTREE CAPITAL MANAGEMENT LP",
+    "period": "2026-03-31",
+    "why_this_one": "Two successive RESTATEMENT amendments for the same (cik, period). The chain forces replay in filing order rather than 'apply the amendment to the original', and its heavy row overlap with the original is exactly what makes blind appending double-count.",
+    "filings": [
+      {
+        "role": "original",
+        "accession": "0000949509-26-000002",
+        "form": "13F-HR",
+        "filed": "2026-05-15",
+        "amendment_no": null,
+        "amendment_type": null,
+        "declared_tableEntryTotal": 142,
+        "declared_tableValueTotal": 6284997721,
+        "parsed_rows": 142,
+        "parsed_value_sum": 6284997721,
+        "distinct_cusips": 140,
+        "option_rows": 5,
+        "primary_doc_url": "https://www.sec.gov/Archives/edgar/data/949509/000094950926000002/primary_doc.xml",
+        "infotable_url": "https://www.sec.gov/Archives/edgar/data/949509/000094950926000002/13F_OCMLP_1Q2026.xml",
+        "fixture_primary_doc": "tests/fixtures/amendment-new-holdings_oaktree_2026q1_original_primary_doc.xml",
+        "fixture_infotable": "tests/fixtures/amendment-new-holdings_oaktree_2026q1_original_infotable.xml"
+      },
+      {
+        "role": "amendment_1",
+        "accession": "0000949509-26-000003",
+        "form": "13F-HR/A",
+        "filed": "2026-05-19",
+        "amendment_no": 1,
+        "amendment_type": "RESTATEMENT",
+        "declared_tableEntryTotal": 142,
+        "declared_tableValueTotal": 6490931890,
+        "parsed_rows": 142,
+        "parsed_value_sum": 6490931890,
+        "distinct_cusips": 140,
+        "primary_doc_url": "https://www.sec.gov/Archives/edgar/data/949509/000094950926000003/primary_doc.xml",
+        "infotable_url": "https://www.sec.gov/Archives/edgar/data/949509/000094950926000003/13F_OCMLP_1Q2026.xml",
+        "fixture_primary_doc": "tests/fixtures/amendment-new-holdings_oaktree_2026q1_amendment1_primary_doc.xml",
+        "fixture_infotable": "tests/fixtures/amendment-new-holdings_oaktree_2026q1_amendment1_infotable.xml"
+      },
+      {
+        "role": "amendment_2_final",
+        "accession": "0000949509-26-000004",
+        "form": "13F-HR/A",
+        "filed": "2026-05-20",
+        "amendment_no": 2,
+        "amendment_type": "RESTATEMENT",
+        "declared_tableEntryTotal": 147,
+        "declared_tableValueTotal": 6557119230,
+        "parsed_rows": 147,
+        "parsed_value_sum": 6557119230,
+        "distinct_cusips": 145,
+        "option_rows": 5,
+        "primary_doc_url": "https://www.sec.gov/Archives/edgar/data/949509/000094950926000004/primary_doc.xml",
+        "infotable_url": "https://www.sec.gov/Archives/edgar/data/949509/000094950926000004/13F_OCMLP_1Q2026.xml",
+        "fixture_primary_doc": "tests/fixtures/amendment-new-holdings_oaktree_2026q1_amendment_primary_doc.xml",
+        "fixture_infotable": "tests/fixtures/amendment-new-holdings_oaktree_2026q1_amendment_infotable.xml"
+      }
+    ],
+    "proof": {
+      "cusip_overlap_original_vs_final": 139,
+      "cusip_overlap_original_vs_amendment_1": 140,
+      "cusip_overlap_amendment_1_vs_final": 139,
+      "rows_byte_identical_on_cusip_value_shares_original_vs_final": 138,
+      "correct_final_rows": 147,
+      "correct_final_value": 6557119230,
+      "wrong_append_all_rows": 431,
+      "wrong_append_all_value": 19333048841,
+      "note": "The correct answer is the last restatement alone: 147 rows / $6,557,119,230. Appending all three filings the way the ExodusPoint case requires gives 431 rows / $19,333,048,841 — a 2.95x overstatement, with 138 positions counted three times. Applying only the last amendment to the original (ignoring amendment_1) happens to give the right row count here, but a replay must still process amendment_1 to be correct in general."
+    }
+  },
+
+  "corroborating_instances": {
+    "note": "Independently confirmed NEW HOLDINGS appends found by the same query; documented but not saved as fixtures to keep the fixture directory small. All show zero CUSIP overlap between original and amendment.",
+    "instances": [
+      {
+        "cik": "0000933478",
+        "manager": "VANGUARD FIDUCIARY TRUST CO",
+        "period": "2026-03-31",
+        "original": {"accession": "0000933478-26-000004", "filed": "2026-05-08", "entries": 3983, "value": 391623922869},
+        "amendment": {"accession": "0000933478-26-000008", "filed": "2026-05-15", "amendment_type": "NEW HOLDINGS", "entries": 80, "value": 4511329215},
+        "cusip_overlap": 0,
+        "correct_combined_rows": 4063,
+        "correct_combined_value": 396135252084,
+        "latest_wins_drops_pct_of_value": 98.86,
+        "cover_page_note_verbatim": "This amendment is being filed to add certain reportable securities that were inadvertently omitted from the Reporting Manager original Form 13F filing for the reporting period ended 03-31-2026. Due to a data processing issue identified subsequent to the original filing, certain securities were not included in the Information Table. This amendment includes only those additional securities omitted from the original filing.",
+        "root_cause_evidence": "All 80 CUSIPs in the amendment have the letter 'E' in position 6 (e.g. 28176E108 EDWARDS LIFESCIENCES, 74762E102 QUANTA SVCS, 02553E106 AMERICAN EAGLE OUTFITTERS). The original filing contains only 11 CUSIPs with 'E' at position 6, against 103-174 rows for every other letter at that position (P=174, L=167, A=137, T=127, C=117, M=115, R=114, V=109, J=108, Q=107, B=104, W=103). The filer's 'data processing issue' was a scientific-notation coercion that ate CUSIPs matching digits+E+digits."
+      },
+      {
+        "cik": "0002100119",
+        "manager": "VANGUARD CAPITAL MANAGEMENT LLC",
+        "period": "2026-03-31",
+        "original": {"accession": "0002100119-26-001306", "filed": "2026-05-08", "entries": 3982},
+        "amendment": {"accession": "0002100119-26-001313", "filed": "2026-05-15", "amendment_type": "NEW HOLDINGS", "entries": 80},
+        "cusip_overlap": 0,
+        "correct_combined_rows": 4062
+      },
+      {
+        "cik": "0001811242",
+        "manager": "Vanguard Global Advisers, LLC",
+        "period": "2026-03-31",
+        "original": {"accession": "0001811242-26-000004", "filed": "2026-05-08", "entries": 3616},
+        "amendment": {"accession": "0001811242-26-000008", "filed": "2026-05-15", "amendment_type": "NEW HOLDINGS", "entries": 67},
+        "cusip_overlap": 0,
+        "correct_combined_rows": 3683
+      },
+      {
+        "cik": "0002097005",
+        "manager": "OP Asset Management Ltd",
+        "period": "2026-03-31",
+        "original": {"accession": "0002097005-26-000001", "filed": "2026-04-09", "entries": 719},
+        "amendment": {"accession": "0002097005-26-000004", "filed": "2026-04-20", "amendment_type": "NEW HOLDINGS", "amendment_no": 2, "entries": 64},
+        "cusip_overlap": 0,
+        "correct_combined_rows": 783
+      }
+    ]
+  },
+
+  "counterexamples_rejected": {
+    "note": "Not every filing labelled NEW HOLDINGS actually appends. These were found by the same query and rejected because their rows overlap the original, i.e. the filer mislabelled a restatement. A NEW-HOLDINGS-aware replay must therefore be validated against a case that is genuinely disjoint, which is why the primary fixture was chosen on measured CUSIP overlap rather than on the amendmentType label alone.",
+    "examples": [
+      {"cik": "0000873630", "manager": "HSBC HOLDINGS PLC", "period": "2025-12-31", "original": "0000873630-26-000001", "amendment": "0000873630-26-000002", "amendment_type": "NEW HOLDINGS", "orig_rows": 11613, "amd_rows": 12298, "cusip_overlap": 2308, "verdict": "amendment restates the full portfolio despite the NEW HOLDINGS label"},
+      {"cik": "0001670139", "manager": "Inspire Investing, LLC", "period": "2026-03-31", "original": "0001670139-26-000005", "amendment": "0001670139-26-000006", "amendment_type": "NEW HOLDINGS", "orig_rows": 1107, "amd_rows": 313, "cusip_overlap": 312, "verdict": "312 of 313 amendment CUSIPs already in the original"},
+      {"cik": "0001826790", "manager": "Tennessee Valley Asset Management Partners", "period": "2024-06-30", "original": "0001826790-24-000006", "amendment": "0001826790-24-000008", "amendment_type": "NEW HOLDINGS", "orig_rows": 134, "amd_rows": 152, "cusip_overlap": 134, "verdict": "amendment is a superset restatement"}
+    ]
+  },
+
+  "how_found": {
+    "method": "DuckDB over the extracted SEC bulk Form 13F datasets in data/bulk/ (2023q1, 01jun2024-31aug2024, 01mar2026-31may2026). Joined SUBMISSION.tsv x COVERPAGE.tsv x SUMMARYPAGE.tsv to find every 13F-HR/A with AMENDMENTTYPE = 'NEW HOLDINGS' that has a matching 13F-HR on the same (CIK, PERIODOFREPORT), then measured CUSIP overlap against INFOTABLE.tsv to separate true appends from mislabelled restatements. Only the chosen filings' documents were fetched from EDGAR, through SecClient.",
+    "population_counts": {
+      "13F-HR/A with amendmentType NEW HOLDINGS across the three bulk windows": 351,
+      "13F-HR/A with amendmentType RESTATEMENT across the three bulk windows": 854,
+      "13F-HR/A with amendmentType missing entirely": 29,
+      "NEW HOLDINGS 13F-HR/A whose original 13F-HR is also inside the same windows": 63,
+      "of those 63, verified zero-CUSIP-overlap true appends": 23,
+      "of those 63, mislabelled (amendment rows overlap the original, so it is really a restatement)": 40
+    },
+    "sql": "WITH f AS (SELECT s.ACCESSION_NUMBER acc, s.CIK cik, s.SUBMISSIONTYPE form, s.PERIODOFREPORT period, s.FILING_DATE fdate, c.AMENDMENTTYPE amt, c.AMENDMENTNO amno, c.FILINGMANAGER_NAME mgr, TRY_CAST(u.TABLEENTRYTOTAL AS BIGINT) entries, TRY_CAST(u.TABLEVALUETOTAL AS BIGINT) tval FROM read_csv('data/bulk/*/SUBMISSION.tsv', delim='\\t', header=true, all_varchar=true) s JOIN read_csv('data/bulk/*/COVERPAGE.tsv', delim='\\t', header=true, all_varchar=true) c USING (ACCESSION_NUMBER) LEFT JOIN read_csv('data/bulk/*/SUMMARYPAGE.tsv', delim='\\t', header=true, all_varchar=true) u USING (ACCESSION_NUMBER)) SELECT a.cik, a.mgr, a.period, a.acc AS amd_acc, a.entries AS amd_entries, o.acc AS orig_acc, o.entries AS orig_entries FROM f a JOIN f o ON a.cik = o.cik AND a.period = o.period AND o.form = '13F-HR' WHERE a.form = '13F-HR/A' AND a.amt = 'NEW HOLDINGS' ORDER BY a.entries DESC;",
+    "overlap_check_sql": "SELECT count(*) FROM (SELECT DISTINCT CUSIP FROM read_csv('data/bulk/01mar2026-31may2026/INFOTABLE.tsv', delim='\\t', header=true, all_varchar=true) WHERE ACCESSION_NUMBER = '0001736225-26-000007' INTERSECT SELECT DISTINCT CUSIP FROM read_csv('data/bulk/01mar2026-31may2026/INFOTABLE.tsv', delim='\\t', header=true, all_varchar=true) WHERE ACCESSION_NUMBER = '0001736225-26-000006');  -- returns 0",
+    "verification": "Every number under primary_case.proof and contrast_case.proof was recomputed from the saved fixture XML files using filingscope.parse.primary_doc.parse_primary_doc and filingscope.parse.infotable.parse_infotable, not read back out of the bulk TSVs."
+  },
+
+  "fixture_files": [
+    "tests/fixtures/amendment-new-holdings_exoduspoint_2026q1_original_primary_doc.xml",
+    "tests/fixtures/amendment-new-holdings_exoduspoint_2026q1_original_infotable.xml",
+    "tests/fixtures/amendment-new-holdings_exoduspoint_2026q1_amendment_primary_doc.xml",
+    "tests/fixtures/amendment-new-holdings_exoduspoint_2026q1_amendment_infotable.xml",
+    "tests/fixtures/amendment-new-holdings_oaktree_2026q1_original_primary_doc.xml",
+    "tests/fixtures/amendment-new-holdings_oaktree_2026q1_original_infotable.xml",
+    "tests/fixtures/amendment-new-holdings_oaktree_2026q1_amendment1_primary_doc.xml",
+    "tests/fixtures/amendment-new-holdings_oaktree_2026q1_amendment1_infotable.xml",
+    "tests/fixtures/amendment-new-holdings_oaktree_2026q1_amendment_primary_doc.xml",
+    "tests/fixtures/amendment-new-holdings_oaktree_2026q1_amendment_infotable.xml",
+    "tests/fixtures/amendment-new-holdings_meta.json"
+  ]
+}

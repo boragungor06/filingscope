@@ -1,0 +1,199 @@
+# Known issues
+
+Defects that survived adversarial review and were deliberately left open, with
+the evidence. Nothing here is a surprise waiting to be discovered — each was
+measured, and most are pinned by a test asserting the current (sometimes wrong)
+behaviour so it cannot drift silently.
+
+Two rounds of review ran against §8.5 and §8.6: an independent reviewer tried to
+break each module, a second agent fixed what it found, and a third re-reviewed by
+mutation testing. Mutation coverage went from 12 of 16 deliberate breakages
+*surviving* the suite to 33 of 37 being *killed* (§8.5) and 32 of 34 (§8.6).
+Both modules were re-verified against the real 2024 bulk market data.
+
+Severity is about impact on a user of the shipped product, not on code aesthetics.
+
+---
+
+## §8.5 — CUSIP succession (`normalize/identifiers.py`)
+
+### MEDIUM-HIGH · share deltas are expressed in the chain's final basis
+
+`classify_changes` restates every row by `resolver.share_factor(cusip)` — the
+product of factors to the *end* of the succession chain. So discovering a new
+succession in a later quarter retro-scales deltas that were already computed for
+earlier boundaries.
+
+**Why it matters for the product:** "what did this manager buy last quarter" must
+not change answer because something happened two quarters later. Anything built
+on top of this should express a delta in the basis *as of that boundary*, not the
+chain's end. This is a design constraint on the Layer 3 delta build, which does
+not exist yet — record it before that work starts.
+
+### MEDIUM · two real false positives, deliberately not tuned away
+
+On the real 2024Q3→2024Q4 market the detector accepts 62 successions, of which
+two are provably wrong:
+
+| accepted pair | confidence |
+|---|---|
+| SEELOS `81577F406` → QUALIGEN `74754R301` | 0.6686 |
+| NOVA VISION rights `G6759A134` → FUTURE VISION II rights `G37068114` | 0.6742 |
+
+Both clear `MIN_CONFIDENCE` 0.65 by under 0.03. The first also outranks the true
+succession `74754R202` → `74754R301` (Qualigen's own reverse split) — though that
+one scores 0.5786 and would have been rejected anyway, so the true pair is not
+recoverable by re-ranking.
+
+They were left because every rule that separates them from five *genuine* de-SPAC
+successions on the same boundary (ACASTI→GRACE, SWIFTMERGE→ALEANNA,
+EXCELFIN→BAIRD MEDICAL, THUNDER BRIDGE IV→COINCHECK, PIERIS→PALVELLA) does so by
+under one switcher or under 0.01 of name similarity. That is fitting the rule to
+the cases. A SPAC completing its merger really is renamed, so "no issuer-name
+agreement" cannot be the discriminator.
+
+**Caveat on the module's own docstring:** it states this separation is
+*impossible*. The re-review disputes that as an overclaim — unexplored signals
+remain (security leg, holder-cohort size, issuer CIK linkage). Read it as "not
+found yet", not "proven impossible".
+
+### MEDIUM · the carryover guard is a veto, not a penalty
+
+The acquisition guard returns `None` rather than reducing confidence, and fires
+on the successor's pre-existing holders regardless of who they are. A genuine
+split whose successor already has a small unrelated holder base can be rejected
+outright. False negative, not a false positive.
+
+### LOW · known gaps, each documented in the module
+
+- SPAC unit / rights / warrant lines are treated as ordinary equity — the leg is
+  not in 13F data.
+- A stock-for-stock merger at parity into a lightly held acquirer is undetectable:
+  at an exchange ratio of 1.0, converting and not converting produce identical
+  share counts.
+- Rows with no succession are still passed through the restatement path.
+- `AMBIGUITY_MARGIN` is covered in one direction only; widening it to 0.15 costs
+  14 of the 62 accepted pairs, at least twelve apparently genuine.
+- The real-market tests hardcode bulk window directory names and exact holder
+  counts (157/195/114/3 for Teekay). Late amendments will drift these.
+
+---
+
+## §8.6 — split detection (`normalize/splits.py`)
+
+### MEDIUM · a mutation-coverage regression
+
+`MIN_SUPPORT_SHARE → 0.0` and `MIN_SUPPORTING_HOLDERS → 1` both survive the full
+suite. The *first* review recorded both as caught, so the remediation traded
+coverage of these two gates for coverage of others.
+
+They are load-bearing: with the gate off, a 200-holder population where only 8
+managers (4%) cluster within ±1% of the candidate — the rest spread ±2–45% — is
+accepted as a SPLIT at confidence 0.679. The default correctly refuses it.
+
+### MEDIUM · stock dividends: candidate space widened, detection unproven
+
+`11/10`, `9/8`, `6/5` and `5/4` now exist as candidates, and the tests assert
+`snap_to_simple_ratio(1.1) == Fraction(11, 10)`. But that tests a component, not
+the behaviour — no test shows a 10% stock dividend surviving the consensus and
+price gates end to end, and the re-review found real-market counter-evidence on
+the very boundary the module is calibrated against.
+
+Treat "10% and 12.5% dividends are detectable" as unverified.
+
+### MEDIUM · `MAX_OLD_BASIS_SHARE` sits at the median, not in a gap
+
+Presented as calibrated, but measured across 262 candidate-stage securities on
+the real boundary the threshold 0.25 is the *median* of the negative class (120
+above it). A threshold in the middle of the distribution it is meant to split has
+little discriminating power.
+
+### LOW · confidence tracks factor magnitude more than evidence quality
+
+The price term is `min(1, |log r| / log 3)` and `r ≈ 1/f` across a real action, so
+no split below 3-for-1 can earn any price credit at all. A 2-for-1 is
+structurally capped below a 10-for-1 regardless of how clean its evidence is.
+Undocumented in the module.
+
+### LOW · the price control is bounded, not closed
+
+The new population gate rejects the constructed cases where a coordinated
+purchase into an inversely-moving price looked like a split, but the bound is
+looser than claimed. A purchase where *every* holder scales by the same factor
+while the price moves inversely by exactly that factor is genuinely
+indistinguishable from a split using 13F alone — both hypotheses predict identical
+share and value columns. Not fixable from this data.
+
+### LOW · `SpanFactor.verified` is blind to the loader's filters
+
+`load_calendar(con, min_confidence=0.9)` against a store holding a detected
+10-for-1 at confidence 0.85 yields a span reported as verified-with-no-split,
+reintroducing "an absence you cannot interpret" one level above where it was
+fixed.
+
+---
+
+## Layer 3 — fixed after adversarial review
+
+Three reviewers returned `improved-but-flawed` on the delta engine, the
+aggregates and the CLI. The following were fixed; each is pinned by a test that
+was confirmed to fail when the fix is reverted.
+
+| Defect | Evidence that it mattered | Fix |
+|---|---|---|
+| The flagship `changes` view ranked a quarter by value change, which price dominates | Berkshire's top row was AMERICAN EXPRESS, `HELD`, **+0 shares**, −$10.2bn; four of the top eight rows moved no shares | Exact decomposition into `position $` and `price $`; ranked on the first. Identity verified to residual 0.0 across all 2,741,561 rows |
+| `turnover_proxy` measured price, not turnover, so the §13.2 anti-index filter was inert | BlackRock 0.154 by value vs 0.082 by shares; Tiger Global 0.430 vs 0.563 — the measure inverts index and active books | Added `turnover_shares` (§13.2: share change over mean shares) and repointed the filter and tiebreak |
+| Crowding screens returned corporate actions, not conviction | Five of the six largest holder-base falls were M&A; AstraZeneca appeared at −281 and +221 simultaneously from one rename | `corporate_action_suspected` on `mart.crowding`, excluded from screens by default, count disclosed in the output |
+| A book that vanished for reporting reasons read as a liquidation | VANGUARD GROUP INC showed a $6.9tn decrease because it filed a 13F-NT | `book_disappeared_reason` names the cause |
+| The §8.3 exclusion removed 26.6% of holder relationships invisibly | — | `excluded_holder_count` per security |
+| `changes` dropped option legs while its header counted them | Susquehanna: header said 14,613, table showed 7,579 | The header now names the omission |
+| `manager` printed `Disclosed None-None days` | — | Routed through `_staleness_line` |
+| `manager --db <missing>` raised a raw DuckDB traceback | — | Uses `_open_reader` |
+| §8.5 scoping stranded stragglers on every boundary after a rename was detected | CIK 0000312069 filed Teekay's retired CUSIP a year after the change | The guard is now one-sided: an edge detected *later* is still excluded (so a published delta cannot move), but one detected *earlier* stays applicable |
+| No confidence floor on the §8.6 path, so a weak verdict rewrote real positions | FEDERATED HERMES scored 0.394 on a 9/8 shape with 16.7% support; it restated CIK 0001848237's 9,314 shares as 10,478 and called an unchanged position `TRIMMED` | `MIN_SPLIT_CONFIDENCE = 0.5`, and declined verdicts are *named* in the build report rather than silently absent |
+
+**A note on the §8.5 asymmetry.** The scoping guard has to be one-sided, and it
+is easy to get wrong in either direction. Requiring `from_period >= prev_period`
+as well as `to_period <= period` keeps published answers stable but strands every
+straggler. Dropping both lets a rename discovered in Q4 retro-express a delta
+published for Q1. Only `to_period <= period` does both jobs, and both wrong
+versions are pinned as failing mutations.
+
+**A note on the corporate-action rule.** The first attempt keyed on the *ratio*
+of holders lost, which flagged genuine abandonment too. The second keyed on the
+value remaining being exactly zero, which missed every real case — the residue
+after an acquisition is small but never nil (SYNOVUS $5.85bn → $4,020, CYBERARK
+$21.3bn → $376k). The rule that works is *under 1% of the prior value remains*,
+and both weaker versions are pinned as failing mutations.
+
+### Still open in Layer 3
+
+The reviewers logged 42 defects. The above are the ones that changed an answer a
+user would read. The remainder are mostly untested-but-correct paths — gates that
+survive mutation because nothing pins them, rather than gates that are wrong.
+The substantive ones left:
+
+- **`highest_conviction` ranks a wide tie.** `top10_weight` is exactly 1.0 for
+  any book of ten names or fewer — 878 of 8,736 managers. The tiebreak is now
+  book size, which is defensible but arbitrary.
+- **Screen staleness is a two-outlier range**, not a description of the
+  population: `min(staleness_days_min)` to `max(staleness_days_max)` over all
+  10,648 managers.
+- **148 rows violate `share_delta = shares - prev_shares_adjusted` by one share**,
+  from independent rounding of the same unrounded float.
+
+## Cross-cutting
+
+**§8.5 and §8.6 are consumed by Layer 3, not by `normalize/pipeline.py`.** Both
+need *two* periods to compare, so they are delta inputs rather than per-period
+Layer 2 corrections. `derive/deltas.py` runs both over each boundary: on the
+2025-12-31 → 2026-03-31 boundary that was 45 successions rescuing 3,807 rows from
+a false exit-plus-new pair, and 12 corporate actions changing 2,373
+classifications.
+
+**Option value basis is often undetermined.** `normalize/options.py` recovers
+whether an option row's `value` is premium or notional by comparing it against the
+same filing's equity row for that CUSIP. A manager holding options on names it
+holds no equity in — Akuna Securities, where options are 99.55% of reported value —
+gets `unknown` for every row. Resolving this needs an external price source
+(Phase 3), and reporting `unknown` is the correct behaviour until then.

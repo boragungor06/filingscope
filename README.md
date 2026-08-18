@@ -1,0 +1,99 @@
+# filingscope
+
+An SEC EDGAR institutional-holdings engine: ingests Form 13F from primary sources,
+corrects the data-quality traps that silently produce wrong numbers, classifies which
+managers actually take risk, and serves the result through a CLI, a read-only JSON API,
+an MCP server, and static Parquet/JSON snapshots.
+
+Built to be embedded in someone else's website without assuming anything about their
+stack. See `docs/INTEGRATION.md` for the consumer-facing contract.
+
+---
+
+## What this data is — read before building on it
+
+Form 13F gives you **long US equity positions, quarterly, 45–134 days stale, with no
+cost basis and no shorts.** That is roughly 30–60% of a typical hedge fund's actual
+risk, and for a macro or credit fund it can be near zero.
+
+Not visible in 13F: short positions, cash, leverage, bonds, derivatives, FX,
+non-US-listed equities, private holdings, and any position opened and closed inside a
+single quarter.
+
+Every response from this engine carries staleness and coverage metadata. Surfacing it is
+a correctness requirement, not a display option.
+
+**Nothing here is investment advice.**
+
+---
+
+## Quick start
+
+```bash
+uv sync
+cp .env.example .env      # then set FILINGSCOPE_SEC_USER_AGENT
+uv run pytest
+```
+
+The SEC blocks requests without a declared User-Agent carrying a contact email, and
+throttles IPs above ~10 requests/second. Both are enforced centrally in
+`sources/sec_client.py`; no other module issues HTTP to sec.gov.
+
+---
+
+## Architecture
+
+Four layers. The critical property: **Layer 2 is fully rebuildable from Layer 0.**
+Parser bugs surface for months and amendments trickle in for six months after each
+quarter, so reprocessing is a routine command, not a migration.
+
+| Layer | Contents |
+|---|---|
+| 0 `data/raw/` | Every fetched byte, keyed by URL. Never re-fetched. |
+| 1 `staging.*` | One row per infotable line, as filed, verbatim. |
+| 2 `norm.*` | Units corrected, options segregated, CUSIP→entity, amendments replayed, affiliates deduped. |
+| 3 `mart.*` | Deltas, weights, concentration, crowding, classification scores, quality flags. |
+
+## Try it
+
+```bash
+uv sync
+cp .env.example .env          # set FILINGSCOPE_SEC_USER_AGENT to "<name> <email>"
+
+uv run python scripts/why_this_matters.py   # each correction changing a real answer
+uv run pytest -q -m "not network"
+
+uv run filingscope backfill --period 2026-03-31   # ~9s ingest for the whole universe
+uv run filingscope build     --period 2026-03-31   # ~250s for 10,648 managers
+uv run filingscope status
+uv run filingscope manager 1067983                 # Berkshire
+uv run filingscope manager 1791786 --options       # Elliott, incl. option legs
+```
+
+## Why value change is not trading
+
+Berkshire's Apple position across two quarters:
+
+```
+2025-12-31   227,917,808 sh   $61,961,735,283
+2026-03-31   227,917,808 sh   $57,843,260,493
+```
+
+Not one share traded — the $4.1bn fall is entirely Apple's price. Diffing *value*
+reports a sale that never happened; only split-adjusted *share* counts reveal a
+trade. Everything in `derive/` exists to keep that distinction intact.
+
+## Status
+
+Layers 0–2 complete and verified at full scale. On a real quarter (2026Q1,
+11,761 filings / 3.8M holdings) the store reconciles exactly:
+
+```
+3,321,967 staged − 82,694 correctly superseded = 3,239,273 resolved
+```
+
+with the amendment-replay identity holding for all 10,648 manager-quarters.
+Layer 3 (quarter-over-quarter change) is in progress.
+
+Open defects and their evidence: `docs/KNOWN-ISSUES.md`.
+Working on this codebase: `AGENTS.md`.

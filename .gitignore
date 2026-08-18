@@ -1,0 +1,22 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Runtime data — Layer 0 archive and the DuckDB store are rebuildable, never committed.
+data/
+*.duckdb
+*.duckdb.wal
+
+.env
+.DS_Store
+
+# Generated: rebuild with scripts/export_console.py + scripts/build_console.py
+docs/console.html
+data/viz.json

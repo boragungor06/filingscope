@@ -1,0 +1,602 @@
+<title>Filingscope</title>
+<style>
+  /* Light palette on bare :root so the un-stamped (system) state resolves. */
+  :root {
+    --paper:#F5F5F2; --card:#FFFFFF; --ink:#141E28; --muted:#5C6773;
+    --rule:#DEDED7; --rule-soft:#EAEAE4;
+    --accent:#1D5C7A; --accent-soft:#E4EEF3;
+    --amber:#8A6520; --amber-soft:#F6EEDD;
+    --down:#8C3A34; --up:#2F6152;
+    --shadow:0 1px 2px rgba(20,30,40,.06), 0 8px 24px -16px rgba(20,30,40,.25);
+    --display:Georgia,"Iowan Old Style","Charter","Times New Roman",serif;
+    --ui:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --data:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper:#0E1419; --card:#151D24; --ink:#E4E8EC; --muted:#8E9BA7;
+      --rule:#232E37; --rule-soft:#1C252D;
+      --accent:#63A9CD; --accent-soft:#16303E;
+      --amber:#D6A44F; --amber-soft:#2C2415;
+      --down:#D4827A; --up:#71B79E;
+      --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -16px rgba(0,0,0,.8);
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper:#0E1419; --card:#151D24; --ink:#E4E8EC; --muted:#8E9BA7;
+    --rule:#232E37; --rule-soft:#1C252D;
+    --accent:#63A9CD; --accent-soft:#16303E;
+    --amber:#D6A44F; --amber-soft:#2C2415;
+    --down:#D4827A; --up:#71B79E;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px -16px rgba(0,0,0,.8);
+  }
+
+  * { box-sizing:border-box; }
+  body {
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:var(--ui); font-size:15px; line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap { max-width:1120px; margin:0 auto; padding:0 20px 72px; }
+  h1,h2,h3 { font-family:var(--display); font-weight:600; text-wrap:balance; margin:0; }
+  a { color:var(--accent); }
+  .num { font-family:var(--data); font-variant-numeric:tabular-nums; }
+  .eyebrow {
+    font-family:var(--ui); font-size:11px; letter-spacing:.11em; text-transform:uppercase;
+    color:var(--muted); font-weight:600;
+  }
+
+  /* ---- masthead ---- */
+  header { border-bottom:1px solid var(--rule); background:var(--card); }
+  .masthead { max-width:1120px; margin:0 auto; padding:26px 20px 22px;
+    display:flex; flex-wrap:wrap; gap:18px; align-items:baseline; justify-content:space-between; }
+  .masthead h1 { font-size:29px; letter-spacing:-.015em; }
+  .masthead p { margin:6px 0 0; color:var(--muted); max-width:56ch; font-size:14px; }
+  .period { text-align:right; }
+  .period .q { font-family:var(--data); font-size:20px; }
+
+  /* ---- stat strip ---- */
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(126px,1fr));
+    gap:1px; background:var(--rule); border:1px solid var(--rule);
+    border-radius:3px; overflow:hidden; margin:26px 0 8px; }
+  .stat { background:var(--card); padding:12px 14px; }
+  .stat b { display:block; font-family:var(--data); font-size:19px; font-weight:500;
+    font-variant-numeric:tabular-nums; }
+  .stat span { display:block; font-size:11.5px; color:var(--muted); margin-top:2px; line-height:1.35; }
+  .stat.flag b { color:var(--amber); }
+
+  .note { font-size:13px; color:var(--muted); margin:10px 0 0; }
+
+  /* ---- section ---- */
+  section { margin-top:44px; }
+  .shead { display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+    border-bottom:1px solid var(--rule); padding-bottom:9px; margin-bottom:20px; }
+  .shead h2 { font-size:21px; }
+  .shead p { margin:0; color:var(--muted); font-size:13.5px; }
+
+  /* ---- explorer ---- */
+  .explorer { display:grid; grid-template-columns:268px 1fr; gap:22px; align-items:start; }
+  @media (max-width:820px){ .explorer { grid-template-columns:1fr; } }
+
+  .rail { border:1px solid var(--rule); border-radius:3px; background:var(--card);
+    max-height:560px; overflow-y:auto; }
+  .rail-head { position:sticky; top:0; background:var(--card); padding:10px 12px;
+    border-bottom:1px solid var(--rule); }
+  .rail-head input { width:100%; font:inherit; font-size:13px; padding:6px 8px;
+    border:1px solid var(--rule); border-radius:2px; background:var(--paper); color:var(--ink); }
+  .rail-head input:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+  .mgr { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--rule-soft);
+    background:transparent; color:var(--ink); font:inherit; padding:9px 12px; cursor:pointer; }
+  .mgr:hover { background:var(--accent-soft); }
+  .mgr[aria-current="true"] { background:var(--accent-soft);
+    box-shadow:inset 3px 0 0 var(--accent); }
+  .mgr:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+  .mgr .nm { font-size:13px; line-height:1.3; display:block; }
+  .mgr .sub { font-family:var(--data); font-size:11px; color:var(--muted);
+    font-variant-numeric:tabular-nums; }
+
+  .panel { border:1px solid var(--rule); border-radius:3px; background:var(--card);
+    box-shadow:var(--shadow); overflow:hidden; }
+  .phead { padding:18px 20px 16px; border-bottom:1px solid var(--rule); }
+  .phead h3 { font-size:21px; letter-spacing:-.01em; }
+  .phead .cik { font-family:var(--data); font-size:12px; color:var(--muted); }
+  .figures { display:flex; flex-wrap:wrap; gap:26px; margin-top:14px; }
+  .fig b { display:block; font-family:var(--data); font-size:17px; font-weight:500;
+    font-variant-numeric:tabular-nums; }
+  .fig span { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; }
+
+  .pills { display:flex; flex-wrap:wrap; gap:6px; margin-top:14px; }
+  .pill { font-size:11.5px; padding:3px 8px; border-radius:2px; border:1px solid;
+    display:inline-flex; gap:5px; align-items:center; }
+  .pill.warn { color:var(--amber); border-color:var(--amber); background:var(--amber-soft); }
+  .pill.info { color:var(--accent); border-color:var(--accent); background:var(--accent-soft); }
+
+  .disclosure { padding:12px 20px; background:var(--paper);
+    border-bottom:1px solid var(--rule); font-size:12.5px; color:var(--muted); }
+  .disclosure b { color:var(--ink); font-weight:600; }
+
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  .tscroll { overflow-x:auto; }
+  th { text-align:left; font-size:10.5px; letter-spacing:.09em; text-transform:uppercase;
+    color:var(--muted); font-weight:600; padding:9px 12px; border-bottom:1px solid var(--rule);
+    white-space:nowrap; }
+  td { padding:8px 12px; border-bottom:1px solid var(--rule-soft); vertical-align:baseline; }
+  tbody tr:last-child td { border-bottom:0; }
+  td.r, th.r { text-align:right; font-family:var(--data); font-variant-numeric:tabular-nums;
+    white-space:nowrap; }
+  .sec { font-weight:500; }
+  .cls { color:var(--muted); font-size:11.5px; }
+  .leg { font-family:var(--data); font-size:10px; padding:1px 5px; border-radius:2px;
+    border:1px solid var(--amber); color:var(--amber); margin-left:6px; }
+  .dash { color:var(--muted); }
+  .bar { height:3px; background:var(--accent); border-radius:2px; margin-top:3px; opacity:.5; }
+  .chg-up { color:var(--up); } .chg-dn { color:var(--down); } .chg-flat { color:var(--muted); }
+
+  .foot { padding:11px 20px; font-size:12px; color:var(--muted); border-top:1px solid var(--rule); }
+
+  /* ---- tabs ---- */
+  .tabs { display:flex; gap:2px; margin-bottom:-1px; }
+  .tab { font:inherit; font-size:13px; padding:7px 15px; cursor:pointer;
+    background:var(--paper); color:var(--muted);
+    border:1px solid var(--rule); border-bottom-color:var(--rule);
+    border-radius:3px 3px 0 0; position:relative; }
+  .tab[aria-selected="true"] { background:var(--card); color:var(--ink); font-weight:600;
+    border-bottom-color:var(--card); }
+  .tab:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+
+  /* ---- classification bar ---- */
+  .classbar { display:flex; height:34px; border-radius:3px; overflow:hidden;
+    border:1px solid var(--rule); }
+  .classbar div { display:flex; align-items:center; justify-content:center;
+    font-family:var(--data); font-size:11px; color:var(--card); overflow:hidden;
+    white-space:nowrap; }
+
+  .cls-NEW     { color:var(--up); }
+  .cls-ADDED   { color:var(--up); }
+  .cls-HELD    { color:var(--muted); }
+  .cls-TRIMMED { color:var(--down); }
+  .cls-EXITED  { color:var(--down); }
+  .tag { font-family:var(--data); font-size:10px; padding:1px 5px; border-radius:2px;
+    border:1px solid var(--amber); color:var(--amber); margin-left:6px; }
+
+  /* ---- classification bar ---- */
+const CLASSES = [
+  ["NEW",     S.newC,   "var(--up)"],
+  ["ADDED",   S.addedC, "var(--up)"],
+  ["HELD",    S.heldC,  "var(--muted)"],
+  ["TRIMMED", S.trimC,  "var(--down)"],
+  ["EXITED",  S.exitC,  "var(--down)"],
+];
+const clsTotal = CLASSES.reduce((a,[,n])=>a+n, 0);
+document.getElementById("classbar").innerHTML = CLASSES.map(([label,n,col],i) =>
+  `<div style="flex:${n};background:${col};opacity:${i===2?0.35:(i<2?0.85:0.85)}"
+        title="${label}: ${int(n)}">${n/clsTotal > 0.08 ? label : ""}</div>`).join("");
+document.getElementById("classNote").innerHTML = CLASSES.map(([label,n]) =>
+  `<span class="num cls-${label}">${label} ${int(n)}</span>`).join(" &nbsp;·&nbsp; ") +
+  ` &nbsp;— ${(100*S.heldC/clsTotal).toFixed(0)}% of positions were reported at ` +
+  `essentially the same size in both filings.`;
+
+/* ---- screens ---- */
+const screenRow = x => `<div class="crow"><span>${x.name || "?"}</span>` +
+  `<span>${int(x.prev)} &rarr; ${int(x.now)} <b style="color:${x.delta>0?'var(--up)':'var(--down)'}">` +
+  `${x.delta>0?"+":""}${int(x.delta)}</b></span></div>`;
+document.getElementById("incr").innerHTML = DATA.incr.map(screenRow).join("");
+document.getElementById("decr").innerHTML = DATA.decr.map(screenRow).join("");
+document.getElementById("decrRaw").innerHTML = DATA.decrRaw.map(screenRow).join("");
+document.getElementById("screenNote").textContent =
+  "Holder counts exclude filers whose holdings are already reported inside an affiliate's " +
+  "filing, and exclude " + int(S.caFlag) + " securities held out as corporate actions " +
+  "rather than changes of view. Neither column is a record of trading.";
+
+/* ---- correction cards ---- */
+  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; }
+  .card { border:1px solid var(--rule); border-left:3px solid var(--amber); border-radius:3px;
+    background:var(--card); padding:16px 18px; }
+  .card .rule-id { font-family:var(--data); font-size:11px; color:var(--amber); font-weight:600; }
+  .card h3 { font-size:16.5px; margin:4px 0 2px; }
+  .card .who { font-size:12px; color:var(--muted); font-family:var(--data); }
+  .card p { font-size:13.5px; margin:11px 0 0; }
+  .ba { display:grid; grid-template-columns:auto 1fr; gap:5px 12px; margin:13px 0 0;
+    font-family:var(--data); font-size:12.5px; font-variant-numeric:tabular-nums; }
+  .ba .lbl { color:var(--muted); }
+  .ba .bad { color:var(--down); }
+  .ba .good { color:var(--up); }
+
+  /* ---- crowd compare ---- */
+  .compare { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:700px){ .compare { grid-template-columns:1fr; } }
+  .col { border:1px solid var(--rule); border-radius:3px; background:var(--card); overflow:hidden; }
+  .col h3 { font-size:14.5px; padding:12px 14px 10px; border-bottom:1px solid var(--rule); }
+  .col.bad h3 { color:var(--down); }
+  .crow { display:flex; justify-content:space-between; gap:12px; padding:6px 14px;
+    border-bottom:1px solid var(--rule-soft); font-size:13px; }
+  .crow:last-child { border-bottom:0; }
+  .crow span:last-child { font-family:var(--data); font-variant-numeric:tabular-nums;
+    color:var(--muted); }
+
+  footer { margin-top:52px; padding-top:20px; border-top:1px solid var(--rule);
+    font-size:12.5px; color:var(--muted); }
+</style>
+
+<header>
+  <div class="masthead">
+    <div>
+      <h1>Filingscope</h1>
+      <p>Institutional holdings and quarter-over-quarter change, rebuilt from SEC EDGAR
+         primary sources — with the errors that quietly corrupt this data corrected,
+         and shown.</p>
+    </div>
+    <div class="period">
+      <div class="eyebrow">Quarter ending</div>
+      <div class="q" id="periodLabel"></div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="stats" id="stats"></div>
+  <p class="note" id="statNote"></p>
+
+  <section>
+    <div class="shead">
+      <h2>Fund explorer</h2>
+      <p>Real filings. Pick a manager.</p>
+    </div>
+    <div class="explorer">
+      <div class="rail">
+        <div class="rail-head">
+          <input id="search" type="search" placeholder="Filter managers…" aria-label="Filter managers">
+        </div>
+        <div id="mgrList"></div>
+      </div>
+      <div>
+        <div class="tabs" role="tablist">
+          <button class="tab" id="tab-holdings" role="tab" aria-selected="true">Holdings</button>
+          <button class="tab" id="tab-changes" role="tab" aria-selected="false">What changed</button>
+        </div>
+        <div class="panel" id="panel"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="shead">
+      <h2>What moved, across the whole market</h2>
+      <p>2,741,561 position differences between two quarter-end snapshots.</p>
+    </div>
+    <div class="classbar" id="classbar"></div>
+    <p class="note" id="classNote"></p>
+
+    <div class="compare" style="margin-top:22px">
+      <div class="col">
+        <h3>More managers reported it</h3>
+        <div id="incr"></div>
+      </div>
+      <div class="col">
+        <h3>Fewer managers reported it</h3>
+        <div id="decr"></div>
+      </div>
+    </div>
+    <p class="note" id="screenNote"></p>
+
+    <div class="card" style="margin-top:18px;border-left-color:var(--down)">
+      <div class="rule-id">what this screen looks like unfiltered</div>
+      <h3>Corporate actions crowd out every real answer</h3>
+      <p>The same “fewer managers” ranking with corporate actions left in. These are
+         acquisitions and take-privates, not changes of view — a holder base does not
+         empty because hundreds of managers independently decided the same thing.</p>
+      <div id="decrRaw" style="margin-top:12px"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="shead">
+      <h2>What the corrections catch</h2>
+      <p>Every case below is a real filing, checked into the test suite.</p>
+    </div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section>
+    <div class="shead">
+      <h2>Why “most widely held” is a weak screen</h2>
+      <p>Both columns are real output from this dataset.</p>
+    </div>
+    <div class="compare">
+      <div class="col bad">
+        <h3>Every filer counted</h3>
+        <div id="crowdAll"></div>
+      </div>
+      <div class="col">
+        <h3>Concentrated managers only</h3>
+        <div id="crowdFiltered"></div>
+      </div>
+    </div>
+    <p class="note" id="crowdNote"></p>
+  </section>
+
+  <footer>
+    <p><b>A 13F is a quarter-end snapshot with no trade dates.</b> It covers long US
+    equity positions only — no short positions, cash, leverage, bonds, derivatives beyond
+    listed options, or non-US listings. That is roughly 30–60% of a typical hedge fund's
+    real risk. Positions are disclosed 45–134 days after the fact.</p>
+    <p>Data: SEC EDGAR, public domain. Nothing here is investment advice.</p>
+  </footer>
+</div>
+
+<script>
+const DATA = __DATA__;
+
+const usd = n => {
+  const a = Math.abs(n);
+  if (a >= 1e12) return "$" + (n/1e12).toFixed(2) + "T";
+  if (a >= 1e9)  return "$" + (n/1e9).toFixed(1) + "B";
+  if (a >= 1e6)  return "$" + (n/1e6).toFixed(1) + "M";
+  return "$" + Math.round(n).toLocaleString();
+};
+const pct = n => (n*100).toFixed(1) + "%";
+const int = n => n.toLocaleString();
+
+document.getElementById("periodLabel").textContent = DATA.period;
+
+/* ---- stat strip ---- */
+const S = DATA.stats;
+const statDefs = [
+  ["managers",   int(S.managers),   "managers filed"],
+  ["deltas",     int(S.deltas),     "position differences computed"],
+  ["securities", int(S.securities), "distinct securities"],
+  ["priceOnly",  int(S.priceOnly),  "reported no share-count change at all", true],
+  ["splitFix",   int(S.splitFix),   "classifications a split correction changed", true],
+  ["idFix",      int(S.idFix),      "rescued from a false exit + new pair", true],
+  ["caFlag",     int(S.caFlag),     "securities held out as corporate actions", true],
+];
+document.getElementById("stats").innerHTML = statDefs.map(
+  ([k,v,label,flag]) => `<div class="stat${flag ? " flag" : ""}"><b>${v}</b><span>${label}</span></div>`
+).join("");
+document.getElementById("statNote").innerHTML =
+  "Amber figures are what a naive difference would get wrong. The first is the largest: " +
+  int(S.priceOnly) + " positions carry <b>" + usd(DATA.priceOnlyValue) +
+  "</b> of value change while their share count did not move at all. That is the market " +
+  "re-marking a position, not anyone acting on it.";
+
+/* ---- explorer ---- */
+const list = document.getElementById("mgrList");
+const panel = document.getElementById("panel");
+let current = DATA.managers.find(m => m.name.includes("Berkshire")) || DATA.managers[0];
+
+function renderList(filter) {
+  const f = (filter || "").toLowerCase();
+  const shown = DATA.managers.filter(m => m.name.toLowerCase().includes(f));
+  list.innerHTML = shown.map(m => `
+    <button class="mgr" data-cik="${m.cik}" aria-current="${m.cik === current.cik}">
+      <span class="nm">${m.name}</span>
+      <span class="sub">${usd(m.equity)} · ${int(m.positions)} pos${m.optionLegs ? " · " + int(m.optionLegs) + " opt" : ""}</span>
+    </button>`).join("") || `<div style="padding:14px;color:var(--muted);font-size:13px">No match.</div>`;
+  list.querySelectorAll(".mgr").forEach(b => b.onclick = () => {
+    current = DATA.managers.find(m => m.cik === b.dataset.cik);
+    renderList(document.getElementById("search").value);
+    renderPanel();
+  });
+}
+
+function shareChange(h) {
+  if (h.prevSh === null || h.leg !== "EQUITY") return `<span class="dash">—</span>`;
+  const d = h.sh - h.prevSh;
+  if (d === 0) return `<span class="chg-flat">unchanged</span>`;
+  const p = h.prevSh ? (d / h.prevSh) * 100 : null;
+  const cls = d > 0 ? "chg-up" : "chg-dn";
+  const sign = d > 0 ? "+" : "";
+  return `<span class="${cls}">${sign}${p === null ? int(d) : p.toFixed(1) + "%"}</span>`;
+}
+
+let view = "holdings";
+
+function renderPanel() {
+  const m = current;
+  const pills = [];
+  if (m.scale !== 1) pills.push(["warn", `Values were filed in thousands — corrected ×1,000`]);
+  if (m.covered) pills.push(["warn", `Also reported inside an affiliate's filing`]);
+  if (m.confidential) pills.push(["warn", `Positions withheld under confidential treatment`]);
+  if (m.gone) pills.push(["warn", m.gone.split(";")[0]]);
+  if (m.optionLegs) pills.push(["info", `${int(m.optionLegs)} option legs, held separate`]);
+  if (m.splitFixed) pills.push(["warn", `${int(m.splitFixed)} classification(s) a split correction changed`]);
+  if (m.idFixed) pills.push(["info", `${int(m.idFixed)} rescued from a false exit + new pair`]);
+
+  const head = `
+    <div class="phead">
+      <h3>${m.name}</h3>
+      <div class="cik">CIK ${m.cik} · filed ${m.filed}</div>
+      <div class="figures">
+        <div class="fig"><b>${usd(m.equity)}</b><span>Long US equity</span></div>
+        <div class="fig"><b>${int(m.positions)}</b><span>Positions</span></div>
+        <div class="fig"><b>${pct(m.top10)}</b><span>Top-10 weight</span></div>
+        <div class="fig"><b>${m.effN ? m.effN.toFixed(1) : "—"}</b><span>Effective positions</span></div>
+        <div class="fig"><b>${m.turnShares !== null ? m.turnShares.toFixed(3) : "—"}</b><span>Turnover (shares)</span></div>
+      </div>
+      ${pills.length ? `<div class="pills">${pills.map(([c,t]) => `<span class="pill ${c}">${t}</span>`).join("")}</div>` : ""}
+    </div>
+    <div class="disclosure">
+      Disclosed <b>${m.staleMin}–${m.staleMax} days</b> after the fact. A position could
+      have been opened on any day of the quarter; this is a snapshot, not a trade record.
+    </div>` + optionCaveat(m);
+
+  panel.innerHTML = head + (view === "holdings" ? holdingsTable(m) : changesTable(m));
+}
+
+const BASIS_HELP = {
+  notional: "The dollar figure is the value of the underlying shares, not what the option cost.",
+  premium: "The dollar figure is the option's own market value.",
+  unknown: "This manager holds no equity in the name, so there is no same-filing price to compare against. Treat the dollar figure as undetermined.",
+  "contracts-suspected": "The quantity looks like contracts rather than the underlying shares the form asks for.",
+};
+
+function optionCaveat(m) {
+  if (!m.optionLegs) return "";
+  const b = m.basis || {};
+  const notional = (b.notional || 0) + (b["contracts-suspected"] || 0);
+  const unknown = b.unknown || 0;
+  const total = Object.values(b).reduce((a, n) => a + n, 0) || 1;
+  const bits = [];
+  if (notional) bits.push(`${pct(notional/total)} report the notional value of the underlying rather than what the option cost`);
+  if (unknown) bits.push(`${pct(unknown/total)} cannot be classified at all, because this manager holds no equity in those names to price against`);
+  return `<div class="disclosure" style="border-left:3px solid var(--amber)">
+    <b>${int(m.optionLegs)} option legs, ${usd(m.optionValue)} of reported value.</b>
+    Of those legs, ${bits.join("; and ")}. A 13F gives one character for an option — no
+    strike, no expiry — so this is exposure, not capital, and it is never mixed into the
+    equity weights above.</div>`;
+}
+
+function holdingsTable(m) {
+  const rows = DATA.holdings[m.cik] || [];
+  return `<div class="tscroll"><table>
+      <thead><tr>
+        <th>Security</th><th class="r">Weight</th><th class="r">Value</th>
+        <th class="r">Shares</th><th class="r">Implied px</th>
+      </tr></thead>
+      <tbody>${rows.map(h => `
+        <tr>
+          <td><span class="sec">${h.name || "—"}</span>${h.leg !== "EQUITY" ? `<span class="leg">${h.leg}</span>` : ""}
+              ${h.leg !== "EQUITY" && h.basis ? `<span class="tag" title="${BASIS_HELP[h.basis] || ""}">${h.basis}</span>` : ""}
+              <div class="cls">${h.cls || ""}</div></td>
+          <td class="r">${h.w === null ? `<span class="dash" title="An option's value is inconsistently premium or notional, so it has no comparable weight">n/a</span>`
+              : pct(h.w) + `<div class="bar" style="width:${Math.min(100, h.w*100*2.2)}%"></div>`}</td>
+          <td class="r">${usd(h.v)}</td>
+          <td class="r">${int(h.sh)}</td>
+          <td class="r">${h.px ? "$" + h.px.toFixed(2) : `<span class="dash">—</span>`}</td>
+        </tr>`).join("")}</tbody>
+    </table></div>
+    <div class="foot">Top ${rows.length} of ${int(m.positions + m.optionLegs)} rows, by value.</div>`;
+}
+
+function changesTable(m) {
+  const rows = DATA.changes[m.cik] || [];
+  if (!rows.length) return `<div class="foot">No change data for this manager.</div>`;
+  const counts = [["NEW",m.new],["ADDED",m.added],["HELD",m.held],["TRIMMED",m.trimmed],["EXITED",m.exited]]
+    .filter(([,n]) => n).map(([k,n]) => `<span class="num cls-${k}">${k} ${int(n)}</span>`).join(" · ");
+  return `<div class="disclosure">${counts}</div>
+    <div class="tscroll"><table>
+      <thead><tr>
+        <th>Security</th><th></th><th class="r">Share change</th>
+        <th class="r">Position $</th><th class="r">Price $</th>
+      </tr></thead>
+      <tbody>${rows.map(r => `
+        <tr>
+          <td><span class="sec">${r.name || "—"}</span>${r.leg !== "EQUITY" ? `<span class="leg">${r.leg}</span>` : ""}
+              ${r.split ? `<span class="tag" title="Reading the filed share counts would have given a different answer">split-adj</span>` : ""}
+              ${r.idch ? `<span class="tag" title="Was CUSIP ${r.prevCusip} in the earlier filing">renamed</span>` : ""}</td>
+          <td><span class="cls-${r.cls}" style="font-size:12px;font-weight:600">${r.cls}</span></td>
+          <td class="r">${r.shD === null ? `<span class="dash">—</span>`
+             : (r.shD === 0 ? `<span class="chg-flat">unchanged</span>`
+             : `<span class="${r.shD>0?'chg-up':'chg-dn'}">${r.shD>0?"+":""}${int(r.shD)}${r.shPct!==null?` (${r.shPct>0?"+":""}${r.shPct.toFixed(1)}%)`:""}</span>`)}</td>
+          <td class="r">${r.pos === null ? `<span class="dash">—</span>` : `<span class="${r.pos>0?'chg-up':'chg-dn'}">${r.pos>0?"+":"−"}${usd(Math.abs(r.pos)).slice(1)}</span>`}</td>
+          <td class="r"><span class="dash">${r.price === null ? "—" : (r.price>=0?"+":"−") + usd(Math.abs(r.price)).slice(1)}</span></td>
+        </tr>`).join("")}</tbody>
+    </table></div>
+    <div class="foot"><b>Position $</b> is the share-count change valued at the later price — how the
+      reported book differs. <b>Price $</b> is the shares already reported, re-marked at a new price —
+      what the market did. They sum exactly to the reported value change. Rows are ordered by
+      position change, because ordering on the sum ranks a quarter by market movement.</div>`;
+}
+
+document.getElementById("tab-holdings").onclick = () => { view = "holdings"; syncTabs(); };
+document.getElementById("tab-changes").onclick  = () => { view = "changes";  syncTabs(); };
+function syncTabs() {
+  document.getElementById("tab-holdings").setAttribute("aria-selected", view === "holdings");
+  document.getElementById("tab-changes").setAttribute("aria-selected", view === "changes");
+  renderPanel();
+}
+
+document.getElementById("search").addEventListener("input", e => renderList(e.target.value));
+renderList("");
+renderPanel();
+
+/* ---- classification bar ---- */
+const CLASSES = [
+  ["NEW",     S.newC,   "var(--up)"],
+  ["ADDED",   S.addedC, "var(--up)"],
+  ["HELD",    S.heldC,  "var(--muted)"],
+  ["TRIMMED", S.trimC,  "var(--down)"],
+  ["EXITED",  S.exitC,  "var(--down)"],
+];
+const clsTotal = CLASSES.reduce((a,[,n])=>a+n, 0);
+document.getElementById("classbar").innerHTML = CLASSES.map(([label,n,col],i) =>
+  `<div style="flex:${n};background:${col};opacity:${i===2?0.35:(i<2?0.85:0.85)}"
+        title="${label}: ${int(n)}">${n/clsTotal > 0.08 ? label : ""}</div>`).join("");
+document.getElementById("classNote").innerHTML = CLASSES.map(([label,n]) =>
+  `<span class="num cls-${label}">${label} ${int(n)}</span>`).join(" &nbsp;·&nbsp; ") +
+  ` &nbsp;— ${(100*S.heldC/clsTotal).toFixed(0)}% of positions were reported at ` +
+  `essentially the same size in both filings.`;
+
+/* ---- screens ---- */
+const screenRow = x => `<div class="crow"><span>${x.name || "?"}</span>` +
+  `<span>${int(x.prev)} &rarr; ${int(x.now)} <b style="color:${x.delta>0?'var(--up)':'var(--down)'}">` +
+  `${x.delta>0?"+":""}${int(x.delta)}</b></span></div>`;
+document.getElementById("incr").innerHTML = DATA.incr.map(screenRow).join("");
+document.getElementById("decr").innerHTML = DATA.decr.map(screenRow).join("");
+document.getElementById("decrRaw").innerHTML = DATA.decrRaw.map(screenRow).join("");
+document.getElementById("screenNote").textContent =
+  "Holder counts exclude filers whose holdings are already reported inside an affiliate's " +
+  "filing, and exclude " + int(S.caFlag) + " securities held out as corporate actions " +
+  "rather than changes of view. Neither column is a record of trading.";
+
+/* ---- correction cards ---- */
+const CARDS = [
+  { id:"§8.1", title:"Values off by a factor of 1,000",
+    who:"CULLINAN ASSOCIATES INC · Q4 2022, filed 2023-01-11",
+    body:"The SEC switched from thousands to whole dollars in 2023 and some filers never updated. The scale is inferred from the filing's own implied share prices, not assumed from its date.",
+    rows:[["Read literally","$1,804,658","bad"],["Corrected","$1,804,658,000","good"],
+          ["Filer's own declared total","$1,804,658,000",""]],
+    tail:"352 managers were still filing in thousands this quarter — including T. Rowe Price at $865bn." },
+  { id:"§8.2", title:"A fund that appears to have liquidated",
+    who:"ExodusPoint Capital Management LP · Q1 2026",
+    body:"They filed 1,454 positions, then a small amendment adding 41 more. An amendment either replaces the original or appends to it, and the form does not make that obvious.",
+    rows:[["“Use the latest filing”","41 positions","bad"],["Replayed correctly","1,495 positions","good"]],
+    tail:"The shortcut reports a $12.4bn fund that dumped 97% of its book overnight." },
+  { id:"§8.4", title:"A $44bn portfolio that is really $199m",
+    who:"AKUNA SECURITIES LLC · Q1 2026",
+    body:"20 of 32 rows are options, where the reported value is often the notional of the underlying rather than the premium. Option legs get their own rows and never enter an equity weight.",
+    rows:[["Headline total","$44,137,360,696","bad"],["Actual equity book","$199,153,213","good"]],
+    tail:"Citadel reports 6,851 option legs this quarter; Millennium 1,764." },
+  { id:"§8.7", title:"One name, two different stocks",
+    who:"Berkshire Hathaway · Q2 2026",
+    body:"“ALPHABET INC” is a single spelling covering both Class A and Class C. Grouping on the issuer name merges two separately tradeable securities.",
+    rows:[["02079K107","ALPHABET INC — Class C",""],["02079K305","ALPHABET INC — Class A",""],
+          ["Grouped by name","26 securities","bad"],["Grouped by CUSIP","29 securities","good"]],
+    tail:"The CUSIP's first six characters still identify the issuer, so both views remain available." },
+  { id:"§8.3", title:"The same shares counted twice",
+    who:"FMR LLC and 11 sub-advisers · Q1 2026",
+    body:"Eleven Fidelity entities file a notice saying FMR LLC reports on their behalf. Reading that relationship backwards marks the parent as the duplicate.",
+    rows:[["FMR LLC reports","$1,898,434,661,409",""],["Sub-advisers filing notices","11",""],
+          ["Duplicate filers excluded","2,788 of 10,648","good"]],
+    tail:"Getting the direction wrong drops a $1.9tn filer out of every aggregate." },
+  { id:"—", title:"A portfolio that is deliberately empty",
+    who:"NORGES BANK · Q1 2025",
+    body:"Managers may petition to withhold positions while they accumulate. The cover page still declares the totals; the holdings table is a single placeholder row.",
+    rows:[["Cover page declares","1,743 positions · $712bn",""],["Holdings table contains","1 blank row","bad"],
+          ["Flagged, never shown as complete","✓","good"]],
+    tail:"88 filings this quarter withhold positions this way." },
+];
+document.getElementById("cards").innerHTML = CARDS.map(c => `
+  <div class="card">
+    <div class="rule-id">${c.id}</div>
+    <h3>${c.title}</h3>
+    <div class="who">${c.who}</div>
+    <p>${c.body}</p>
+    <div class="ba">${c.rows.map(([l,v,k]) =>
+      `<span class="lbl">${l}</span><span class="${k}">${v}</span>`).join("")}</div>
+    <p style="color:var(--muted);font-size:12.5px">${c.tail}</p>
+  </div>`).join("");
+
+/* ---- crowding ---- */
+const crow = arr => arr.map(x =>
+  `<div class="crow"><span>${x.name}</span><span>${int(x.holders)}</span></div>`).join("");
+document.getElementById("crowdAll").innerHTML = crow(DATA.crowdAll);
+document.getElementById("crowdFiltered").innerHTML = crow(DATA.crowdFiltered);
+document.getElementById("crowdNote").textContent =
+  "Filtering out index complexes and diversified filers cuts the holder counts by roughly " +
+  (100 - 100*DATA.crowdFiltered[0].holders/DATA.crowdAll[0].holders).toFixed(0) +
+  "% — but the same mega-caps still top both lists. Holding levels do not separate a " +
+  "conviction bet from an index constituent. What does is change: which managers moved, " +
+  "and by how much. That view is being built next.";
+</script>

@@ -1,0 +1,175 @@
+{
+  "case": "options-heavy",
+  "reference": "institutional-holdings-data-reference (1).md §8.4 — Options are a mess",
+  "trap": {
+    "summary": "When putCall is populated, `value` is NOT the option's market value in a large fraction of real filings. Filers use at least three mutually incompatible conventions for the same instrument in the same quarter, and the SEC does not reject any of them. Summing `value` across all infotable rows — which is exactly what tableValueTotal does — therefore produces a portfolio figure that is inflated by 40x to 4,400x for an options market maker.",
+    "conventions_observed_for_the_same_instrument_2026q1": [
+      {
+        "convention": "option market value (premium)",
+        "meaning": "value = premium paid/received; sshPrnamt = underlying shares",
+        "example": "OLD MISSION CAPITAL LLC 0001455915-26-000008, SPY Put cusip 78462F103, value=445,423,407 / sshPrnamt=30,320,500 => $14.69 per underlying share = 2.26% of the $650.34 SPY close"
+      },
+      {
+        "convention": "notional of the underlying",
+        "meaning": "value = underlying shares x underlying price; sshPrnamt = underlying shares. This is the §8.4 case.",
+        "example": "AKUNA SECURITIES LLC 0001529090-26-000006, SPY Put cusip 78462F953, value=13,611,551,166 / sshPrnamt=20,929,900 => $650.34 exactly = 100.0% of the SPY close"
+      },
+      {
+        "convention": "notional per contract (sshPrnamt is CONTRACTS, not shares)",
+        "meaning": "value = contracts x 100 x underlying price; sshPrnamt = contracts",
+        "example": "CTC LLC 0001445893-26-000005, SPY Put cusip 78462F103, value=37,098,970,470 / sshPrnamt=570,455 => $65,034.00 = 100.0x the SPY close"
+      }
+    ],
+    "spread": "Same security (SPY puts), same period (2026-03-31): implied price/underlying-share ranges from $14.69 (Old Mission) to $650.34 (Akuna, UBS, Whitebox, Davidson Kempner) to $65,034.00 (CTC, BNP Paribas Financial Markets, Bracebridge, Philosophy Capital). 44x and 4,427x apart.",
+    "consequence": "Never blend option rows into share-count deltas, position sizes or portfolio weights. Segregate on putCall. Neither `value` nor `sshPrnamt` is comparable to the same fields on a common-stock row."
+  },
+
+  "primary_fixture": {
+    "why_primary": "Literal §8.4 case: sshPrnamt is the underlying share count and value is the notional of the underlying. Self-proving inside a single 32-row document — the filing reports both the option rows and the plain common/ETF rows for eight of the same issuers, and value/sshPrnamt is byte-identical between them.",
+    "cik": "0001529090",
+    "manager": "AKUNA SECURITIES LLC",
+    "accession": "0001529090-26-000006",
+    "period": "2026-03-31",
+    "form": "13F-HR",
+    "report_type": "13F HOLDINGS REPORT",
+    "filed": "2026-05-06",
+    "signature_date": "2026-05-06",
+    "source_urls": {
+      "index": "https://www.sec.gov/Archives/edgar/data/1529090/000152909026000006/index.json",
+      "primary_doc": "https://www.sec.gov/Archives/edgar/data/1529090/000152909026000006/primary_doc.xml",
+      "infotable": "https://www.sec.gov/Archives/edgar/data/1529090/000152909026000006/q12026_13f.xml"
+    },
+    "files": {
+      "primary_doc": "tests/fixtures/options-heavy_akuna_2026q1_primary_doc.xml",
+      "infotable": "tests/fixtures/options-heavy_akuna_2026q1_infotable.xml"
+    },
+    "trimmed": false,
+    "declared": {
+      "tableEntryTotal": 32,
+      "tableValueTotal": 44137360696,
+      "otherIncludedManagersCount": 0,
+      "isConfidentialOmitted": false,
+      "provideInfoForInstruction5": "N"
+    },
+    "checksum_clean": {
+      "rows_parsed": 32,
+      "entry_total_declared": 32,
+      "value_sum_parsed": 44137360696,
+      "value_total_declared": 44137360696,
+      "check_filing_warnings": ["option_rows: 20"],
+      "note": "Row count and value sum reconcile exactly to the declared summary page, so a checksum regression test on this fixture must pass."
+    },
+    "numbers_that_prove_the_trap": {
+      "option_rows": 20,
+      "total_rows": 32,
+      "option_row_share_of_rows_pct": 62.5,
+      "option_value": 43938207483,
+      "option_share_of_tableValueTotal_pct": 99.55,
+      "non_option_value": 199153213,
+      "option_to_equity_value_ratio": "220.6x",
+      "headline": "Akuna's actual reported equity/ETF book is $199,153,213. The filing's declared tableValueTotal is $44,137,360,696 because 20 option rows contribute $43,938,207,483 of underlying notional. 99.55% of the 'portfolio' is not a portfolio."
+    },
+    "smoking_gun_row": {
+      "nameOfIssuer": "STATE STR SPDR S&P 500 ETF T",
+      "titleOfClass": "PUT",
+      "cusip": "78462F953",
+      "putCall": "Put",
+      "value": 13611551166,
+      "sshPrnamt": 20929900,
+      "sshPrnamtType": "SH",
+      "implied_price_per_share": 650.34,
+      "control_row_same_filing": {
+        "nameOfIssuer": "STATE STR SPDR S&P 500 ETF T",
+        "titleOfClass": "TR UNIT",
+        "cusip": "78462F103",
+        "putCall": null,
+        "value": 108706282,
+        "sshPrnamt": 167153,
+        "implied_price_per_share": 650.34
+      },
+      "argument": "value/sshPrnamt on the PUT row is 650.34, identical to value/sshPrnamt on the plain SPY unit row in the same filing (relative difference 0.000000%). The put's `value` is therefore the notional value of 20,929,900 SPY shares, not the market value of the puts. Benchmark from a peer filing the same quarter: OLD MISSION CAPITAL reports SPY puts at 2.26% of the same $650.34 spot; applying that ratio to Akuna's line gives roughly $307,000,000 of premium against the $13,611,551,166 reported — a ~44x inflation."
+    },
+    "all_issuers_where_option_implied_price_equals_common_implied_price": [
+      {"issuer": "STATE STR SPDR S&P 500 ETF T", "implied": 650.34, "option_cusips": ["78462F953", "78462F903"], "common_cusip": "78462F103", "ratio": 1.0},
+      {"issuer": "INVESCO QQQ TR", "implied": 577.18, "option_cusips": ["46090E903", "46090E953"], "common_cusip": "46090E103", "ratio": 1.0},
+      {"issuer": "NVIDIA CORPORATION", "implied": 174.40, "option_cusips": ["67066G954", "67066G904"], "common_cusip": "67066G104", "ratio": 1.0},
+      {"issuer": "TESLA INC", "implied": 371.75, "option_cusips": ["88160R901", "88160R951"], "common_cusip": "88160R101", "ratio": 1.0},
+      {"issuer": "ISHARES BITCOIN TRUST ETF", "implied": 38.42, "option_cusips": ["46438F901", "46438F951"], "common_cusip": "46438F101", "ratio": 1.0},
+      {"issuer": "SPDR GOLD TR", "implied": 430.29, "option_cusips": ["78463V957", "78463V907"], "common_cusip": "78463V107", "ratio": 1.0},
+      {"issuer": "COREWEAVE INC", "implied": 77.47, "option_cusips": ["21873S958", "21873S908"], "common_cusip": "21873S108", "ratio": 1.0}
+    ],
+    "secondary_observation": "Akuna also uses OCC-style pseudo-CUSIPs for option rows (base issuer prefix + 9xx suffix, e.g. 78462F953 / 78462F903 against the real 78462F103) and puts 'PUT'/'CALL' in titleOfClass. Those pseudo-CUSIPs are NOT in the CUSIP master file, so a CUSIP-keyed security dimension will either drop these rows or invent phantom securities. Do not repair them in Layer 1."
+  },
+
+  "second_fixture": {
+    "why_included": "The more extreme variant of the same trap, and the one that corrupts a named position rather than just the portfolio total: CTC reports option rows under the REAL underlying CUSIP, so any engine that groups by CUSIP blends option notional straight into the common-stock position. It also reports sshPrnamt in CONTRACTS, not underlying shares — a deviation from Form 13F's own instructions that §8.4's wording does not anticipate.",
+    "cik": "0001445893",
+    "manager": "CTC LLC",
+    "accession": "0001445893-26-000005",
+    "period": "2026-03-31",
+    "form": "13F-HR",
+    "report_type": "13F HOLDINGS REPORT",
+    "filed": "2026-05-21",
+    "source_urls": {
+      "index": "https://www.sec.gov/Archives/edgar/data/1445893/000144589326000005/index.json",
+      "primary_doc": "https://www.sec.gov/Archives/edgar/data/1445893/000144589326000005/primary_doc.xml",
+      "infotable": "https://www.sec.gov/Archives/edgar/data/1445893/000144589326000005/Form13FInfoTable.xml"
+    },
+    "files": {
+      "primary_doc": "tests/fixtures/options-heavy_ctc_2026q1_primary_doc.xml",
+      "infotable": "tests/fixtures/options-heavy_ctc_2026q1_infotable.xml"
+    },
+    "trimmed": false,
+    "declared": {
+      "tableEntryTotal": 112,
+      "tableValueTotal": 217174693933,
+      "otherIncludedManagersCount": 0,
+      "provideInfoForInstruction5": "N"
+    },
+    "checksum_clean": {
+      "rows_parsed": 112,
+      "entry_total_declared": 112,
+      "value_sum_parsed": 217174693933,
+      "value_total_declared": 217174693933,
+      "check_filing_warnings": ["option_rows: 87"]
+    },
+    "numbers_that_prove_the_trap": {
+      "option_rows": 87,
+      "total_rows": 112,
+      "option_row_share_of_rows_pct": 77.7,
+      "option_value": 215925567889,
+      "option_share_of_tableValueTotal_pct": 99.42,
+      "non_option_value": 1249126044,
+      "option_to_equity_value_ratio": "172.9x",
+      "headline": "112 positions, $217,174,693,933 declared. The actual common-stock book is $1,249,126,044. 99.42% of the declared value is option notional."
+    },
+    "smoking_gun_row": {
+      "nameOfIssuer": "STATE STR SPDR S&P 500 ETF T",
+      "titleOfClass": "TR UNIT",
+      "cusip": "78462F103",
+      "putCall": "Put",
+      "value": 37098970470,
+      "sshPrnamt": 570455,
+      "sshPrnamtType": "SH",
+      "implied_price_per_share": 65034.0,
+      "argument": "$65,034.00 is not a price for anything. It is 100 x $650.34, the SPY close on 2026-03-31 (independently confirmed by 24 other CTC option rows, by Akuna's SPY rows, and by CTC's own common rows for the same issuers). sshPrnamt is a CONTRACT count and value is the full notional of 570,455 x 100 = 57,045,500 SPY shares. Taken at face value this single line is a $37.1 billion 'position'."
+    },
+    "cusip_collision_example_tesla": {
+      "cusip": "88160R101",
+      "common_row": {"titleOfClass": "COM", "putCall": null, "value": 109595246, "sshPrnamt": 294809, "implied": 371.75},
+      "call_row": {"putCall": "Call", "value": 6815478625, "sshPrnamt": 183335, "implied": 37175.0},
+      "put_row": {"putCall": "Put", "value": 4584383825, "sshPrnamt": 123319, "implied": 37175.0},
+      "naive_group_by_cusip": {"shares": 601463, "value": 11509457696},
+      "argument": "Grouping the three rows by CUSIP yields a 'TESLA INC' position of 601,463 shares worth $11,509,457,696. The real reported common position is 294,809 shares worth $109,595,246. That is a 105.0x value inflation and a 2.04x share inflation on a single name, entirely from failing to segregate on putCall."
+    },
+    "ratio_100x_confirmed_across_issuers": "25 issuers in this filing have both option rows and a common row under the same CUSIP. For 24 of the 25, (option value/sshPrnamt) / 100 matches the common row's value/sshPrnamt to within 0.5% — for 23 of them to 0.0000%. ALPHABET INC is 0.1609% off (287.2844 vs 286.8600). The single real exception is ISHARES TR cusip 464288513, where option-implied/100 is 219.08 against a common-implied of 79.56 (175% off); cause not determined, and Layer 1 must not attempt to repair it."
+  },
+
+  "how_this_was_found": {
+    "method": "DuckDB read_csv over the SEC bulk Form 13F dataset at data/bulk/01mar2026-31may2026/INFOTABLE.tsv (3,822,885 rows), aggregating per ACCESSION_NUMBER on putCall-populated rows, joined to SUBMISSION.tsv / COVERPAGE.tsv / SUMMARYPAGE.tsv. No per-filing EDGAR crawling.",
+    "sql": "WITH agg AS (SELECT ACCESSION_NUMBER acc, count(*) n_rows, count(*) FILTER (WHERE nullif(trim(PUTCALL),'') IS NOT NULL) n_opt, sum(TRY_CAST(VALUE AS BIGINT)) tot_val, sum(TRY_CAST(VALUE AS BIGINT)) FILTER (WHERE nullif(trim(PUTCALL),'') IS NOT NULL) opt_val FROM it GROUP BY 1) SELECT a.*, s.CIK, s.PERIODOFREPORT, c.FILINGMANAGER_NAME, p.TABLEENTRYTOTAL, p.TABLEVALUETOTAL FROM agg a JOIN sub s USING(ACCESSION_NUMBER) LEFT JOIN cp c USING(ACCESSION_NUMBER) LEFT JOIN sp p USING(ACCESSION_NUMBER) WHERE a.n_opt >= 15 AND a.tot_val > 500000000 AND a.opt_val*1.0/a.tot_val > 0.35 ORDER BY a.opt_val DESC",
+    "documents_fetched_via": "filingscope.sources.sec_client.SecClient through live_edgar.resolve_documents (rate-limited, User-Agent'd, Layer 0 archived). Both fixtures are the verbatim bytes SEC served.",
+    "verified_with": "filingscope.parse.primary_doc.parse_primary_doc, filingscope.parse.infotable.parse_infotable and filingscope.store.staging.check_filing — every number above was recomputed from the fixture bytes, not copied from the bulk TSV.",
+    "other_candidates_rejected": "Larger option books exist (SUSQUEHANNA INTERNATIONAL GROUP 0001446194-26-000005, 7,199 option rows, 91.4% of $893,325,416,442; JANE STREET GROUP 0001595888-26-000043, 8,783 option rows, 88.0% of $777,217,056,890; CITADEL ADVISORS 0001104659-26-062477, 7,304 option rows, 77.2% of $618,473,172,395). All exhibit the same trap but their information tables are multi-megabyte and would have to be trimmed, which breaks the checksum reconciliation. Akuna and CTC give the identical signal in 32 and 112 rows with the checksums intact."
+  }
+}

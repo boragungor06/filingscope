@@ -1,0 +1,468 @@
+{
+  "case": "multi-entity",
+  "title": "Fidelity / FMR multi-entity filer aggregation (13F double-counting, reference §8.3 + Appendix)",
+  "reference_sections": [
+    "8.3 Double counting across affiliated filers",
+    "8.8 13F-NT has no holdings",
+    "8.9 Filer identity ≠ fund brand",
+    "Appendix — coverage self-test: \"Fidelity / FMR entities\""
+  ],
+  "period": "2026-03-31",
+  "period_label": "2026Q1",
+  "discovered_via": "SEC bulk Form 13F dataset 01mar2026-31may2026 under data/bulk/ (DuckDB read_csv over SUBMISSION/COVERPAGE/SUMMARYPAGE/OTHERMANAGER/OTHERMANAGER2/INFOTABLE.tsv); documents then fetched through SecClient.",
+  "primary_filing": {
+    "cik": "0000315066",
+    "manager": "FMR LLC",
+    "accession": "0000315066-26-001390",
+    "form": "13F-HR",
+    "report_type": "13F HOLDINGS REPORT",
+    "period": "2026-03-31",
+    "filed": "2026-05-15",
+    "form_13f_file_number": "028-00451",
+    "is_amendment": false,
+    "provideInfoForInstruction5": "Y",
+    "otherIncludedManagersCount": 11,
+    "tableEntryTotal": 13282,
+    "tableValueTotal": 1898434661409,
+    "isConfidentialOmitted": false
+  },
+  "the_trap": "Twenty-one Fidelity-brand CIKs file a Form 13F for period 2026-03-31, but only TWO carry holdings. Nineteen are 13F-NT notices with no information table and a NULL tableValueTotal, each pointing at the parent that reports for them. Naive aggregation fails in three distinct directions: (1) treating each of the 19 notice CIKs as a manager with a zero portfolio corrupts coverage and 'went to cash' statistics (§8.8); (2) attributing FMR LLC's 13,282 infotable rows to the 11 sub-advisers named on its summary page AND also counting FMR LLC's own tableValueTotal double-counts the entire $1.898T complex; (3) inside the single FMR LLC filing, (accession, cusip) is NOT unique — the same security is reported once per sub-adviser sleeve via the `otherManager` sequence index, so any 'one row per CUSIP' de-dup silently deletes 60-70% of the position. There is no double counting to remove inside this filing: the rows partition the complex, they do not repeat it.",
+  "entities_for_period_2026-03-31": {
+    "note": "Two legally separate complexes that share the Fidelity brand (§8.9). FMR LLC (Boston) and FIL Ltd (Fidelity International, Bermuda) split in 1980. Their manager lists are disjoint — verified: no CIK appears in both otherManagers lists — so their two tableValueTotals may be summed for a brand-level figure without double counting.",
+    "fmr_complex": {
+      "parent": {
+        "cik": "0000315066",
+        "name": "FMR LLC",
+        "accession": "0000315066-26-001390",
+        "form": "13F-HR",
+        "tableEntryTotal": 13282,
+        "tableValueTotal": 1898434661409
+      },
+      "included_managers_11": [
+        {
+          "seq": 1,
+          "cik": "0000035368",
+          "name": "Fidelity Management & Research Co LLC",
+          "file_no": "028-00450",
+          "accession": "0000035368-26-000004",
+          "form": "13F-NT",
+          "tableValueTotal": null
+        },
+        {
+          "seq": 2,
+          "cik": "0000715091",
+          "name": "FIDELITY MANAGEMENT TRUST CO",
+          "file_no": "028-01054",
+          "accession": "0000715091-26-000004",
+          "form": "13F-NT",
+          "tableValueTotal": null
+        },
+        {
+          "seq": 3,
+          "cik": "0001026420",
+          "name": "STRATEGIC ADVISERS LLC",
+          "file_no": "028-05421",
+          "accession": "0001026420-26-000004",
+          "form": "13F-NT",
+          "tableValueTotal": null
+        },
+        {
+          "seq": 4,
+          "cik": "0001601774",
+          "name": "Impresa Management LLC",
+          "file_no": "028-16240",
+          "accession": "0001601774-26-000004",
+          "form": "13F-NT",
+          "tableValueTotal": null
+        },
+        {
+          "seq": 5,
+          "cik": "0001759275",
+          "name": "Fidelity Management & Research (Canada) ULC",
+          "file_no": "028-19165",
+          "accession": "0001759275-26-000004",
+          "form": "13F-NT",
+          "tableValueTotal": null
+        },
+        {
+          "seq": 6,
+          "cik": "0001385494",
+          "name": "Fidelity Institutional Asset Management Trust Co",
+          "file_no": "028-12283",
+          "accession": "0001385494-26-000004",
+          "form": "13F-NT",
+          "tableValueTotal": null
+        },
+        {
+          "seq": 7,
+          "cik": "0001385495",
+          "name": "FIAM LLC",
+          "file_no": "028-12282",
+          "accession": "0001385495-26-000004",
+          "form": "13F-NT",
+          "tableValueTotal": null
+        },
+        {
+          "seq": 8,
+          "cik": "0001630052",
+          "name": "Fidelity Management & Research (Hong Kong) Ltd",
+          "file_no": "028-16685",
+          "accession": "0001630052-26-000004",
+          "form": "13F-NT",
+          "tableValueTotal": null
+        },
+        {
+          "seq": 9,
+          "cik": "0001629539",
+          "name": "FMR Investment Management (UK) Ltd",
+          "file_no": "028-16686",
+          "accession": "0001629539-26-000004",
+          "form": "13F-NT",
+          "tableValueTotal": null
+        },
+        {
+          "seq": 10,
+          "cik": "0001923624",
+          "name": "Fidelity Diversifying Solutions LLC",
+          "file_no": "028-23746",
+          "accession": "0001923624-26-000005",
+          "form": "13F-NT",
+          "tableValueTotal": null
+        },
+        {
+          "seq": 11,
+          "cik": "0001723021",
+          "name": "Fidelity Management & Research (Japan) Ltd",
+          "file_no": "028-18351",
+          "accession": "0001723021-26-000004",
+          "form": "13F-NT",
+          "tableValueTotal": null
+        }
+      ]
+    },
+    "fil_complex": {
+      "parent": {
+        "cik": "0000318989",
+        "name": "FIL Ltd",
+        "accession": "0000318989-26-000089",
+        "form": "13F-HR",
+        "file_no": "028-00939",
+        "tableEntryTotal": 1826,
+        "tableValueTotal": 128745647808,
+        "provideInfoForInstruction5": "N",
+        "otherIncludedManagersCount": 8,
+        "anomaly": "declares 8 included managers while provideInfoForInstruction5 = N"
+      },
+      "included_managers_8": [
+        {
+          "seq": 1,
+          "cik": "0001796292",
+          "name": "FIL Investment Advisors (UK) Ltd",
+          "accession": "0001796292-26-000004",
+          "form": "13F-NT"
+        },
+        {
+          "seq": 2,
+          "cik": "0001632421",
+          "name": "FIL Investment Management (Hong Kong) Ltd",
+          "accession": "0001632421-26-000004",
+          "form": "13F-NT"
+        },
+        {
+          "seq": 3,
+          "cik": "0001632423",
+          "name": "FIL Investment Management (Singapore) Ltd",
+          "accession": "0001632423-26-000004",
+          "form": "13F-NT"
+        },
+        {
+          "seq": 4,
+          "cik": "0001758149",
+          "name": "FIL Investment Advisors",
+          "accession": "0001758149-26-000004",
+          "form": "13F-NT"
+        },
+        {
+          "seq": 5,
+          "cik": "0001632425",
+          "name": "FIL Investments International",
+          "accession": "0001632425-26-000004",
+          "form": "13F-NT"
+        },
+        {
+          "seq": 6,
+          "cik": "0001833560",
+          "name": "FIL Investment Management (Australia) Ltd",
+          "accession": "0001833560-26-000004",
+          "form": "13F-NT"
+        },
+        {
+          "seq": 7,
+          "cik": "0001632426",
+          "name": "FIL Investment Services (UK) Ltd",
+          "accession": "0001632426-26-000004",
+          "form": "13F-NT"
+        },
+        {
+          "seq": 8,
+          "cik": "0001899384",
+          "name": "Fidelity Investments Canada ULC",
+          "accession": "0001899384-26-000004",
+          "form": "13F-NT"
+        }
+      ],
+      "gotcha": "Fidelity Investments Canada ULC (0001899384) carries the 'Fidelity' name but notices to FIL Ltd, NOT to FMR LLC. Assigning it to the FMR complex on the strength of its name is wrong."
+    }
+  },
+  "correct_deduplicated_totals": {
+    "fmr_complex_2026Q1_usd": 1898434661409,
+    "fil_complex_2026Q1_usd": 128745647808,
+    "fidelity_brand_combined_usd": 2027180309217,
+    "fmr_complex_position_rows": 13282,
+    "fmr_complex_distinct_cusips": 5411,
+    "how_you_would_know": "The cover page carries its own checksum. Sum VALUE over the 13,282 information-table rows of 0000315066-26-001390 and you get exactly 1,898,434,661,409 = the declared tableValueTotal, and the row count is exactly the declared tableEntryTotal of 13,282. Both match to the dollar and to the row. Any de-duplication, CUSIP merge, or otherManager explosion that moves either number away from the declared value has corrupted the filing. Sum over CIKs by taking tableValueTotal from 13F-HR filings only: the 19 notice filings have no information table and no tableValueTotal at all, so they contribute exactly zero and must never be materialised as zero-holdings managers."
+  },
+  "evidence_same_shares_reported_more_than_once": {
+    "cross_cik_within_fmr_complex": {
+      "claim": "No true cross-CIK double count exists in 2026Q1 — the complex is correctly noticed — but the shape that would produce one is fully present and must be handled.",
+      "13F-HR_filings_among_the_12_fmr_ciks": 1,
+      "13F-NT_filings_among_the_12_fmr_ciks": 11,
+      "otherIncludedManagersCount_on_parent": 11,
+      "otherManagers_listed_on_parent_summary_page": 11,
+      "each_notice_coverPage_otherManagersInfo_points_to": "cik 0000315066 / form13FFileNumber 028-00451 (FMR LLC)",
+      "double_count_if_sub_adviser_rows_are_re_attributed": 3796869322818,
+      "double_count_overstatement_usd": 1898434661409,
+      "double_count_overstatement_pct": 100.0
+    },
+    "within_the_single_fmr_filing": {
+      "rows": 13282,
+      "distinct_cusips": 5411,
+      "rows_whose_cusip_appears_on_more_than_one_row": 11325,
+      "rows_pct_duplicated_cusip": 85.3,
+      "max_rows_for_one_cusip": 10,
+      "otherManager_index_distribution_rows_and_value": {
+        "3": {
+          "rows": 4475,
+          "value": 307075758476
+        },
+        "1": {
+          "rows": 3991,
+          "value": 1215368542910
+        },
+        "7": {
+          "rows": 1734,
+          "value": 161094836647
+        },
+        "6": {
+          "rows": 1041,
+          "value": 34326940336
+        },
+        "10": {
+          "rows": 886,
+          "value": 3050238022
+        },
+        "2": {
+          "rows": 804,
+          "value": 172300593201
+        },
+        "null": {
+          "rows": 172,
+          "value": 174442
+        },
+        "1,9": {
+          "rows": 119,
+          "value": 1174444867
+        },
+        "1,8": {
+          "rows": 25,
+          "value": 1769595452
+        },
+        "1,11": {
+          "rows": 18,
+          "value": 139465351
+        },
+        "4": {
+          "rows": 12,
+          "value": 88661338
+        },
+        "1,5": {
+          "rows": 5,
+          "value": 2045410367
+        }
+      },
+      "multi_valued_otherManager_rows": 167,
+      "multi_valued_otherManager_value": 5128916037,
+      "multi_valued_otherManager_shares": 114461173,
+      "value_if_otherManager_column_is_exploded_into_row_manager_pairs": 1903563403004,
+      "explode_overstatement_usd": 5128916037,
+      "naive_max_value_row_per_cusip_total": 1300903180592,
+      "naive_max_value_row_per_cusip_understatement_pct": -31.5,
+      "naive_first_row_per_cusip_total": 1206354996908,
+      "naive_first_row_per_cusip_understatement_pct": -36.5
+    },
+    "worked_example_ge_aerospace_full_filing": {
+      "cusip": "369604301",
+      "issuer": "GE AEROSPACE",
+      "rows": 10,
+      "true_total_value": 14749276982,
+      "true_total_shares": 51976167,
+      "largest_single_row_value": 9348885189,
+      "largest_single_row_shares": 32945291,
+      "understatement_if_only_largest_row_kept_pct": -36.6,
+      "rows_detail": "otherManager 1 / 1(Put) / 1,9 / 2 / 3 / 6 / 6(Put) / 7(Put) / 7 / 10 — three of the ten rows carry putCall, so an options filter must run before, not after, the sleeve merge (§8.4)"
+    },
+    "worked_example_alphabet_cl_a_inside_trimmed_fixture": {
+      "cusip": "02079K305",
+      "issuer": "ALPHABET INC",
+      "title_of_class": "CAP STK CL A",
+      "rows_in_trimmed_fixture": 7,
+      "row_nums": [
+        456,
+        458,
+        461,
+        463,
+        465,
+        467,
+        468
+      ],
+      "otherManager_per_row": [
+        "1",
+        "1,9",
+        "2",
+        "3",
+        "6",
+        "7",
+        "10"
+      ],
+      "value_per_row": [
+        48162068438,
+        1541322,
+        8224508736,
+        6541512391,
+        1089051258,
+        3929663139,
+        72441253
+      ],
+      "shares_per_row": [
+        167485285,
+        5360,
+        28601018,
+        22748339,
+        3787214,
+        13665542,
+        251917
+      ],
+      "true_total_value": 68020786537,
+      "true_total_shares": 236544675,
+      "largest_single_row_value": 48162068438,
+      "largest_single_row_shares": 167485285,
+      "understatement_if_only_largest_row_kept_shares": 69059390,
+      "understatement_if_only_largest_row_kept_pct": -29.2
+    },
+    "cross_family_lookalike_northern_trust": {
+      "claim": "NOT an actual double count, but the mirror-image trap — a de-dup rule keyed on the cover-page other-manager list would wrongly suppress FMR LLC's entire $1.898T.",
+      "detail": "NORTHERN TRUST CORP (cik 0000073124, accession 0000073124-26-000036, 13F COMBINATION REPORT, tableValueTotal 756,584,776,538) lists FMR LLC — cik 0000315066, form13FFileNumber 028-00451 — as one of 44 entries in coverPage/otherManagersInfo. FMR LLC is NOT among the 12 entries in Northern Trust's summaryPage/otherManagers2Info (sequence numbers 1, 8, 9, 11-20), and no Northern Trust infotable row references it: the distinct otherManager values in that filing are 01, 09, 01/08, 17/08, 15/08, 13, 14, 19/08, 16/08, 20/01, 12. So zero of Northern Trust's 19,864 rows are attributed to FMR. Only summaryPage/otherManagers2Info — the list the infotable actually references — is safe to de-duplicate on. coverPage/otherManagersInfo is not."
+    }
+  },
+  "fixtures": [
+    {
+      "file": "multi-entity_fmr_llc_2026q1_primary_doc.xml",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/315066/000031506626001390/primary_doc.xml",
+      "accession": "0000315066-26-001390",
+      "cik": "0000315066",
+      "manager": "FMR LLC",
+      "trimmed": false,
+      "bytes": 6446,
+      "sha256": "285f0c03e0e58efbec9ee923594fcb9724b2ee1ce70678d9295cff430151dfa8",
+      "why": "Parent cover page: provideInfoForInstruction5=Y, otherIncludedManagersCount=11, all 11 otherManager2 entries with sequenceNumber+cik, tableEntryTotal=13282, tableValueTotal=1898434661409."
+    },
+    {
+      "file": "multi-entity_fmr_llc_2026q1_infotable_trimmed.xml",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/315066/000031506626001390/20260515_FMRLLC.xml",
+      "accession": "0000315066-26-001390",
+      "cik": "0000315066",
+      "manager": "FMR LLC",
+      "trimmed": true,
+      "TRIMMED_WARNING": "THIS FILE IS TRUNCATED. It holds the FIRST 500 of 13,282 <infoTable> elements. The source document is 6,153,839 bytes (5.87 MB), over the 5 MB fixture ceiling. Do NOT checksum this file against the declared cover-page totals — it will not and must not match. Use declared_true_totals below for the real filing, and trimmed_file_totals for anything asserted against this file.",
+      "source_bytes": 6153839,
+      "bytes": 231740,
+      "sha256": "2535d19703b7977b6d310fb69a15d378930e0e1658e8b0fff59a682769782f39",
+      "declared_true_totals": {
+        "tableEntryTotal": 13282,
+        "tableValueTotal": 1898434661409,
+        "verified_full_document_row_count": 13282,
+        "verified_full_document_sum_value": 1898434661409,
+        "checksum_status": "exact match on both row count and value"
+      },
+      "trimmed_file_totals": {
+        "infoTable_elements": 500,
+        "sum_value": 135682728410,
+        "distinct_cusips": 194,
+        "rows_whose_cusip_appears_more_than_once": 436,
+        "cusips_on_more_than_one_row": 130,
+        "max_rows_for_one_cusip": 7,
+        "otherManager_distribution": {
+          "1": 161,
+          "3": 149,
+          "7": 70,
+          "10": 42,
+          "2": 34,
+          "6": 33,
+          "1,9": 7,
+          "null": 3,
+          "1,8": 1
+        },
+        "multi_valued_otherManager_rows": 8,
+        "multi_valued_otherManager_value": 121305323,
+        "naive_max_value_row_per_cusip_total": 92800561396,
+        "naive_first_row_per_cusip_total": 92250938912,
+        "value_if_otherManager_exploded": 135804033733
+      },
+      "why": "The sleeve partition itself. 500 rows but only 194 distinct CUSIPs; 436 of the 500 rows carry a CUSIP that appears on another row; 8 rows carry a two-valued otherManager. Every de-dup failure mode is reproducible from this truncated slice."
+    },
+    {
+      "file": "multi-entity_fmr_co_llc_2026q1_notice.xml",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/35368/000003536826000004/primary_doc.xml",
+      "accession": "0000035368-26-000004",
+      "cik": "0000035368",
+      "manager": "Fidelity Management & Research Co LLC",
+      "form": "13F-NT",
+      "trimmed": false,
+      "bytes": 2030,
+      "sha256": "1bbb032405aad5cf92d7ee265dbaf81e15e5601bf15e8ef196b7ccc3d798bb64",
+      "why": "Sub-adviser sequence 1 — the largest sleeve ($1,215,368,542,910 across 3,991 rows of the parent's table) — files a 13F NOTICE with no information table, no tableValueTotal, and coverPage/otherManagersInfo pointing at cik 0000315066 / 028-00451. This is the entity most people mean by 'Fidelity'; on its own CIK it reports nothing."
+    },
+    {
+      "file": "multi-entity_fiam_llc_2026q1_notice.xml",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/1385495/000138549526000004/primary_doc.xml",
+      "accession": "0001385495-26-000004",
+      "cik": "0001385495",
+      "manager": "FIAM LLC",
+      "form": "13F-NT",
+      "trimmed": false,
+      "bytes": 2001,
+      "sha256": "479425f0d4dfe221756bf4e52ca3e129d7ee236dfc27344399eb0959c2732d77",
+      "why": "Second notice filer (sequence 7, 1,734 rows / $161,094,836,647 of the parent's table). Two notices let a test assert that N distinct CIKs collapse onto one reporting parent."
+    },
+    {
+      "file": "multi-entity_fil_ltd_2026q1_primary_doc.xml",
+      "source_url": "https://www.sec.gov/Archives/edgar/data/318989/000031898926000089/primary_doc.xml",
+      "accession": "0000318989-26-000089",
+      "cik": "0000318989",
+      "manager": "FIL Ltd",
+      "form": "13F-HR",
+      "trimmed": false,
+      "bytes": 4586,
+      "sha256": "6e1ba13f56171e36a30e61dcceb720bacb931ba04fa034b88163b6ccd36fd660",
+      "why": "The second, disjoint Fidelity complex. tableEntryTotal=1826, tableValueTotal=128745647808, 8 included managers, none of which appears in FMR LLC's list. Guards against a brand-keyed de-dup that would collapse FIL into FMR and lose $128.7B (§8.9)."
+    }
+  ],
+  "sql_or_method": "-- discovery (DuckDB over the bulk TSVs, no EDGAR crawling)\nSELECT s.CIK, c.FILINGMANAGER_NAME, s.ACCESSION_NUMBER, s.SUBMISSIONTYPE,\n       c.PROVIDEINFOFORINSTRUCTION5, p.OTHERINCLUDEDMANAGERSCOUNT,\n       p.TABLEENTRYTOTAL, p.TABLEVALUETOTAL\nFROM read_csv('data/bulk/01mar2026-31may2026/SUBMISSION.tsv', delim='\\t', header=true, all_varchar=true) s\nJOIN read_csv('data/bulk/01mar2026-31may2026/COVERPAGE.tsv',  delim='\\t', header=true, all_varchar=true) c USING (ACCESSION_NUMBER)\nLEFT JOIN read_csv('data/bulk/01mar2026-31may2026/SUMMARYPAGE.tsv', delim='\\t', header=true, all_varchar=true) p USING (ACCESSION_NUMBER)\nWHERE s.PERIODOFREPORT = '31-MAR-2026'\n  AND (upper(c.FILINGMANAGER_NAME) LIKE '%FIDELITY%' OR upper(c.FILINGMANAGER_NAME) LIKE 'FMR%'\n    OR upper(c.FILINGMANAGER_NAME) LIKE 'FIAM%'   OR upper(c.FILINGMANAGER_NAME) LIKE 'FIL %'\n    OR upper(c.FILINGMANAGER_NAME) LIKE '%STRATEGIC ADVISERS%' OR upper(c.FILINGMANAGER_NAME) LIKE '%IMPRESA%');\n\n-- sleeve partition + checksum inside the parent filing\nSELECT OTHERMANAGER, count(*) rows, sum(try_cast(VALUE AS HUGEINT)) value\nFROM read_csv('data/bulk/01mar2026-31may2026/INFOTABLE.tsv', delim='\\t', header=true, all_varchar=true)\nWHERE ACCESSION_NUMBER = '0000315066-26-001390' GROUP BY 1 ORDER BY rows DESC;\n-- -> 13282 rows, sum(VALUE) = 1898434661409, exactly the declared cover-page totals.\n\n-- documents fetched through SecClient (rate-limited, Layer 0 archived), never curl/requests.",
+  "how_a_test_should_use_this": [
+    "Parse multi-entity_fmr_llc_2026q1_primary_doc.xml -> assert other_included_managers_count == 11 AND len(other_managers) == 11 AND provide_info_for_instruction5 is True. A parser that reads only coverPage/otherManagersInfo finds ZERO here (FMR's list lives in summaryPage/otherManagers2Info) and would report an unaffiliated manager.",
+    "Parse the two *_notice.xml -> assert is_notice, holdings == (), table_value_total is None, and other_managers[0].cik == '0000315066'. Assert the loader does NOT create a zero-value portfolio row for these CIKs (§8.8).",
+    "Parse multi-entity_fmr_llc_2026q1_infotable_trimmed.xml -> assert len(holdings) == 500 and that (cusip) is NOT unique: 194 distinct CUSIPs across 500 rows. Assert CUSIP 02079K305 has 7 rows summing to 236,544,675 shares / $68,020,786,537 — a regression here means a sleeve merge silently dropped rows.",
+    "NEVER assert sum(value) of the trimmed file against tableValueTotal. Use declared_true_totals for the real filing (13282 / 1898434661409) and trimmed_file_totals (500 / 135682728410) for this file.",
+    "Assert FMR LLC and FIL Ltd remain separate managers with separate totals; combined brand figure is 2,027,180,309,217."
+  ]
+}

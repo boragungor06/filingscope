@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<edgarSubmission xmlns="http://www.sec.gov/edgar/thirteenffiler" xmlns:com="http://www.sec.gov/edgar/common">
+  <schemaVersion>X0202</schemaVersion>
+  <headerData>
+    <submissionType>13F-HR</submissionType>
+    <filerInfo>
+      <liveTestFlag>LIVE</liveTestFlag>
+      <flags>
+        <confirmingCopyFlag>false</confirmingCopyFlag>
+        <returnCopyFlag>false</returnCopyFlag>
+        <overrideInternetFlag>false</overrideInternetFlag>
+      </flags>
+      <filer>
+        <credentials>
+          <cik>0000315066</cik>
+          <ccc>XXXXXXXX</ccc>
+        </credentials>
+      </filer>
+      <periodOfReport>03-31-2026</periodOfReport>
+    </filerInfo>
+  </headerData>
+  <formData>
+    <coverPage>
+      <reportCalendarOrQuarter>03-31-2026</reportCalendarOrQuarter>
+      <filingManager>
+        <name>FMR LLC</name>
+        <address>
+          <com:street1>245 SUMMER STREET</com:street1>
+          <com:city>BOSTON</com:city>
+          <com:stateOrCountry>MA</com:stateOrCountry>
+          <com:zipCode>02210</com:zipCode>
+        </address>
+      </filingManager>
+      <reportType>13F HOLDINGS REPORT</reportType>
+      <form13FFileNumber>028-00451</form13FFileNumber>
+      <provideInfoForInstruction5>Y</provideInfoForInstruction5>
+      <additionalInformation>Certain entities included in the List of Other Included Managers set forth below are controlled by intermediate holding companies. Any Section 13(f) securities over which such intermediate holding companies are deemed to exercise investment discretion have been reported by FMR LLC.</additionalInformation>
+    </coverPage>
+    <signatureBlock>
+      <name>Stephanie J. Brown</name>
+      <title>Chief Compliance Officer, Fidelity Management &amp; Research Co</title>
+      <phone>603-791-1558</phone>
+      <signature>Stephanie J. Brown</signature>
+      <city>Merrimack</city>
+      <stateOrCountry>NH</stateOrCountry>
+      <signatureDate>05-15-2026</signatureDate>
+    </signatureBlock>
+    <summaryPage>
+      <otherIncludedManagersCount>11</otherIncludedManagersCount>
+      <tableEntryTotal>13282</tableEntryTotal>
+      <tableValueTotal>1898434661409</tableValueTotal>
+      <isConfidentialOmitted>false</isConfidentialOmitted>
+      <otherManagers2Info>
+        <otherManager2>
+          <sequenceNumber>1</sequenceNumber>
+          <otherManager>
+            <cik>0000035368</cik>
+            <form13FFileNumber>028-00450</form13FFileNumber>
+            <crdNumber>000108281</crdNumber>
+            <secFileNumber>801-7884</secFileNumber>
+            <name>Fidelity Management &amp; Research Co LLC</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>2</sequenceNumber>
+          <otherManager>
+            <cik>0000715091</cik>
+            <form13FFileNumber>028-01054</form13FFileNumber>
+            <name>FIDELITY MANAGEMENT TRUST CO</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>3</sequenceNumber>
+          <otherManager>
+            <cik>0001026420</cik>
+            <form13FFileNumber>028-05421</form13FFileNumber>
+            <crdNumber>000104555</crdNumber>
+            <secFileNumber>801-13243</secFileNumber>
+            <name>STRATEGIC ADVISERS LLC</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>4</sequenceNumber>
+          <otherManager>
+            <cik>0001601774</cik>
+            <form13FFileNumber>028-16240</form13FFileNumber>
+            <crdNumber>000168741</crdNumber>
+            <secFileNumber>801-79266</secFileNumber>
+            <name>Impresa Management LLC</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>5</sequenceNumber>
+          <otherManager>
+            <cik>0001759275</cik>
+            <form13FFileNumber>028-19165</form13FFileNumber>
+            <name>Fidelity Management &amp; Research (Canada) ULC</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>6</sequenceNumber>
+          <otherManager>
+            <cik>0001385494</cik>
+            <form13FFileNumber>028-12283</form13FFileNumber>
+            <name>Fidelity Institutional Asset Management Trust Co</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>7</sequenceNumber>
+          <otherManager>
+            <cik>0001385495</cik>
+            <form13FFileNumber>028-12282</form13FFileNumber>
+            <crdNumber>000133196</crdNumber>
+            <secFileNumber>801-63658</secFileNumber>
+            <name>FIAM LLC</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>8</sequenceNumber>
+          <otherManager>
+            <cik>0001630052</cik>
+            <form13FFileNumber>028-16685</form13FFileNumber>
+            <crdNumber>000148045</crdNumber>
+            <secFileNumber>801-69507</secFileNumber>
+            <name>Fidelity Management &amp; Research (Hong Kong) Ltd</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>9</sequenceNumber>
+          <otherManager>
+            <cik>0001629539</cik>
+            <form13FFileNumber>028-16686</form13FFileNumber>
+            <crdNumber>000108273</crdNumber>
+            <secFileNumber>801-28773</secFileNumber>
+            <name>FMR Investment Management (UK) Ltd</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>10</sequenceNumber>
+          <otherManager>
+            <cik>0001923624</cik>
+            <form13FFileNumber>028-23746</form13FFileNumber>
+            <crdNumber>000315088</crdNumber>
+            <secFileNumber>801-122572</secFileNumber>
+            <name>Fidelity Diversifying Solutions LLC</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>11</sequenceNumber>
+          <otherManager>
+            <cik>0001723021</cik>
+            <form13FFileNumber>028-18351</form13FFileNumber>
+            <crdNumber>000148239</crdNumber>
+            <secFileNumber>801-69571</secFileNumber>
+            <name>Fidelity Management &amp; Research (Japan) Ltd</name>
+          </otherManager>
+        </otherManager2>
+      </otherManagers2Info>
+    </summaryPage>
+  </formData>
+</edgarSubmission>

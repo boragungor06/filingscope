@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<edgarSubmission xmlns="http://www.sec.gov/edgar/thirteenffiler" xmlns:com="http://www.sec.gov/edgar/common">
+  <schemaVersion>X0202</schemaVersion>
+  <headerData>
+    <submissionType>13F-HR</submissionType>
+    <filerInfo>
+      <liveTestFlag>LIVE</liveTestFlag>
+      <flags>
+        <confirmingCopyFlag>false</confirmingCopyFlag>
+        <returnCopyFlag>false</returnCopyFlag>
+        <overrideInternetFlag>false</overrideInternetFlag>
+      </flags>
+      <filer>
+        <credentials>
+          <cik>0000318989</cik>
+          <ccc>XXXXXXXX</ccc>
+        </credentials>
+      </filer>
+      <periodOfReport>03-31-2026</periodOfReport>
+    </filerInfo>
+  </headerData>
+  <formData>
+    <coverPage>
+      <reportCalendarOrQuarter>03-31-2026</reportCalendarOrQuarter>
+      <filingManager>
+        <name>FIL Ltd</name>
+        <address>
+          <com:street1>P.O. BOX H.M. 670</com:street1>
+          <com:city>HAMILTON</com:city>
+          <com:stateOrCountry>D0</com:stateOrCountry>
+          <com:zipCode>00000</com:zipCode>
+        </address>
+      </filingManager>
+      <reportType>13F HOLDINGS REPORT</reportType>
+      <form13FFileNumber>028-00939</form13FFileNumber>
+      <provideInfoForInstruction5>N</provideInfoForInstruction5>
+    </coverPage>
+    <signatureBlock>
+      <name>Stephanie J. Brown</name>
+      <title>Duly authorized under Power of Attorney</title>
+      <phone>603-791-1558</phone>
+      <signature>Stephanie J. Brown</signature>
+      <city>Merrimack</city>
+      <stateOrCountry>NH</stateOrCountry>
+      <signatureDate>05-15-2026</signatureDate>
+    </signatureBlock>
+    <summaryPage>
+      <otherIncludedManagersCount>8</otherIncludedManagersCount>
+      <tableEntryTotal>1826</tableEntryTotal>
+      <tableValueTotal>128745647808</tableValueTotal>
+      <isConfidentialOmitted>false</isConfidentialOmitted>
+      <otherManagers2Info>
+        <otherManager2>
+          <sequenceNumber>1</sequenceNumber>
+          <otherManager>
+            <cik>0001796292</cik>
+            <form13FFileNumber>028-19793</form13FFileNumber>
+            <crdNumber>000110970</crdNumber>
+            <secFileNumber>801-23620</secFileNumber>
+            <name>FIL Investment Advisors (UK) Ltd</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>2</sequenceNumber>
+          <otherManager>
+            <cik>0001632421</cik>
+            <form13FFileNumber>028-16690</form13FFileNumber>
+            <name>FIL Investment Management (Hong Kong) Ltd</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>3</sequenceNumber>
+          <otherManager>
+            <cik>0001632423</cik>
+            <form13FFileNumber>028-16691</form13FFileNumber>
+            <name>FIL Investment Management (Singapore) Ltd</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>4</sequenceNumber>
+          <otherManager>
+            <cik>0001758149</cik>
+            <form13FFileNumber>028-19166</form13FFileNumber>
+            <crdNumber>000111103</crdNumber>
+            <secFileNumber>801-21347</secFileNumber>
+            <name>FIL Investment Advisors</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>5</sequenceNumber>
+          <otherManager>
+            <cik>0001632425</cik>
+            <form13FFileNumber>028-16693</form13FFileNumber>
+            <name>FIL Investments International</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>6</sequenceNumber>
+          <otherManager>
+            <cik>0001833560</cik>
+            <form13FFileNumber>028-21122</form13FFileNumber>
+            <name>FIL Investment Management (Australia) Ltd</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>7</sequenceNumber>
+          <otherManager>
+            <cik>0001632426</cik>
+            <form13FFileNumber>028-16692</form13FFileNumber>
+            <name>FIL Investment Services (UK) Ltd</name>
+          </otherManager>
+        </otherManager2>
+        <otherManager2>
+          <sequenceNumber>8</sequenceNumber>
+          <otherManager>
+            <cik>0001899384</cik>
+            <form13FFileNumber>028-21980</form13FFileNumber>
+            <name>Fidelity Investments Canada ULC</name>
+          </otherManager>
+        </otherManager2>
+      </otherManagers2Info>
+    </summaryPage>
+  </formData>
+</edgarSubmission>

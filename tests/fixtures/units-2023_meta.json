@@ -1,0 +1,227 @@
+{
+  "case": "units-2023",
+  "title": "The 2023 thousands-to-dollars transition in infotable <value>",
+  "reference_section": "8.1 Value units changed mid-history",
+  "found": true,
+  "generated_utc": "2026-08-17",
+
+  "trap": {
+    "summary": "Pre-2023 13F filings reported infotable <value> in THOUSANDS of dollars. From early 2023 the SEC's Form 13F technical spec switched to WHOLE DOLLARS. For period-of-report 2022-12-31 (filed Jan-Feb 2023) filers split: most converted, a large minority did not, and at least one filer emitted a document that mixes both conventions inside a single information table. A pipeline that trusts the schema and sums <value> as dollars understates the non-converters by exactly 1000x.",
+    "why_it_is_silent": "Nothing in the XML declares the unit. The document is schema-valid either way, and for filers whose summaryPage <tableValueTotal> is also in thousands the filing is even internally self-consistent. The error only shows up as an absurd implied price.",
+    "detection_method": "implied_price = value / sshPrnamt, computed per row on non-option, sshPrnamtType=SH rows. Compare against the security's actual quarter-end close. Rows in thousands land ~1000x low (typically $0.01-$0.50 instead of $10-$500). Two corroborations that need no external price feed: (a) summaryPage <tableValueTotal> / SUM(<value>) == 1000 exactly; (b) SUM(<value>) below the $100M 13F reporting threshold, which is impossible for a filer required to file.",
+    "flag_band_from_reference": "flag implied price outside roughly $0.10 - $10,000"
+  },
+
+  "primary_filing": {
+    "role": "TRAP - value plainly still in THOUSANDS",
+    "case": "units-2023",
+    "cik": "0001161670",
+    "manager": "CULLINAN ASSOCIATES INC",
+    "accession": "0001161670-23-000001",
+    "period": "2022-12-31",
+    "form": "13F-HR",
+    "filed": "2023-01-11",
+    "report_type": "13F HOLDINGS REPORT",
+    "form_13f_file_number": "028-10216",
+    "source_urls": {
+      "filing_index": "https://www.sec.gov/Archives/edgar/data/1161670/000116167023000001/index.json",
+      "primary_doc": "https://www.sec.gov/Archives/edgar/data/1161670/000116167023000001/primary_doc.xml",
+      "infotable": "https://www.sec.gov/Archives/edgar/data/1161670/000116167023000001/LargestHolding123122.xml"
+    },
+    "fixture_files": {
+      "primary_doc": "tests/fixtures/units-2023_cullinan_2022q4_thousands_primary_doc.xml",
+      "infotable": "tests/fixtures/units-2023_cullinan_2022q4_thousands_infotable.xml"
+    },
+    "trimmed": false,
+    "declared": {
+      "tableEntryTotal": 272,
+      "tableValueTotal": 1804658000,
+      "otherIncludedManagersCount": 0,
+      "isConfidentialOmitted": false
+    },
+    "actual_from_infotable": {
+      "info_table_elements": 272,
+      "option_rows": 0,
+      "sum_of_value_elements": 1804658
+    },
+    "proof": {
+      "internal_1": "tableValueTotal / SUM(value) = 1804658000 / 1804658 = 1000.000000 EXACTLY. The cover page total is in whole dollars ($1.805B, consistent with Cullinan Associates' AUM); the 272 infotable rows are in thousands.",
+      "internal_2": "If the rows were already dollars the portfolio would total $1,804,658 - i.e. $1.8 million - which is below the $100,000,000 threshold that obliges a manager to file Form 13F at all. The rows therefore cannot be dollars.",
+      "implied_price_rows": [
+        {"issuer": "Apple Inc",           "cusip": "037833100", "value": 85452,  "sshPrnamt": 657677,  "implied_price": 0.129930, "actual_close_2022_12_30": 129.93, "off_by": 1000.0},
+        {"issuer": "Microsoft Corp",      "cusip": "594918104", "value": 56919,  "sshPrnamt": 237342,  "implied_price": 0.239818, "actual_close_2022_12_30": 239.82, "off_by": 1000.0},
+        {"issuer": "SPDR S&P 500 Trust",  "cusip": "78462F103", "value": 112513, "sshPrnamt": 294204,  "implied_price": 0.382432, "actual_close_2022_12_30": 382.43, "off_by": 1000.0},
+        {"issuer": "Coca-Cola Company",   "cusip": "191216100", "value": 102693, "sshPrnamt": 1614421, "implied_price": 0.063610, "actual_close_2022_12_30": 63.61,  "off_by": 1000.0},
+        {"issuer": "Chevron Corp",        "cusip": "166764100", "value": 40457,  "sshPrnamt": 225401,  "implied_price": 0.179489, "actual_close_2022_12_30": 179.49, "off_by": 1000.0},
+        {"issuer": "Exxon Mobil",         "cusip": "30231G102", "value": 24345,  "sshPrnamt": 220717,  "implied_price": 0.110300, "actual_close_2022_12_30": 110.30, "off_by": 1000.0},
+        {"issuer": "Johnson & Johnson",   "cusip": "478160104", "value": 35039,  "sshPrnamt": 198353,  "implied_price": 0.176650, "actual_close_2022_12_30": 176.65, "off_by": 1000.0},
+        {"issuer": "Wal-Mart Stores Inc", "cusip": "931142103", "value": 225693, "sshPrnamt": 1591743, "implied_price": 0.141792, "actual_close_2022_12_30": 141.79, "off_by": 1000.0}
+      ],
+      "consensus_check": "265 of Cullinan's 272 rows have a CUSIP also held by >=50 dollar-denominated 2022Q4 filers. median(consensus_price / cullinan_implied_price) over those 265 rows = 1000.0. Not a single row comes out at ratio 1."
+    }
+  },
+
+  "additional_trap_filing": {
+    "role": "TRAP at scale - the largest 2022Q4 filing still in THOUSANDS, and the filer says so in the document itself",
+    "cik": "0000354204",
+    "manager": "DIMENSIONAL FUND ADVISORS LP",
+    "accession": "0000354204-23-000876",
+    "period": "2022-12-31",
+    "form": "13F-HR",
+    "filed": "2023-02-09",
+    "report_type": "13F HOLDINGS REPORT",
+    "form_13f_file_number": "028-01186",
+    "source_urls": {
+      "filing_index": "https://www.sec.gov/Archives/edgar/data/354204/000035420423000876/index.json",
+      "primary_doc": "https://www.sec.gov/Archives/edgar/data/354204/000035420423000876/primary_doc.xml",
+      "infotable": "https://www.sec.gov/Archives/edgar/data/354204/000035420423000876/13FQ4.xml"
+    },
+    "fixture_files": {
+      "primary_doc": "tests/fixtures/units-2023_dfa_2022q4_thousands_primary_doc.xml",
+      "infotable": "tests/fixtures/units-2023_dfa_2022q4_thousands_infotable_trimmed.xml"
+    },
+    "trimmed": true,
+    "trim_note": "THE INFOTABLE FIXTURE IS TRIMMED. The real document at the source URL is 8,467,173 bytes and contains 17,479 <infoTable> elements, over the 5 MB fixture ceiling. The fixture holds the FIRST 500 <infoTable> elements verbatim (bytes 0..242130 of the source), with the source's own closing '\\n</informationTable>\\n' appended. Byte-for-byte identical to the source within that range; the root element and its five namespace declarations are the source's. Any checksum / totals test MUST use the trimmed_fixture numbers below, NOT the declared numbers, or it will fail for the wrong reason.",
+    "declared_in_primary_doc": {
+      "tableEntryTotal": 3457,
+      "tableValueTotal": 338465354000,
+      "otherIncludedManagersCount": 4,
+      "isConfidentialOmitted": false,
+      "note": "tableEntryTotal (3457) deliberately does NOT equal the infotable row count (17479) - see filer_admission below."
+    },
+    "true_source_document": {
+      "bytes": 8467173,
+      "sha256": "0c4965c0810c545ccc20d393e1f5b3d9183519a1855b0f54dc3752f235679db4",
+      "info_table_elements": 17479,
+      "option_rows": 0,
+      "sum_of_value_elements": 338465354
+    },
+    "trimmed_fixture": {
+      "bytes": 242151,
+      "sha256": "08ca9a58c131dcea1599d072f42d780711224327bc116c053e99edfa6e8a3ab8",
+      "info_table_elements": 500,
+      "sum_of_value_elements": 8648597,
+      "first_issuer": "AADI BIOSCIENCE INC",
+      "last_issuer": "ALARM COM HLDGS INC",
+      "note": "Rows are alphabetical by issuer, so the first 500 stop at 'ALARM COM'. APPLE INC and the mixed-unit DIMENSIONAL ETF TRUST row are NOT in the trimmed fixture. Their numbers are recorded below as full-document facts only."
+    },
+    "proof": {
+      "filer_admission": "DFA's own <additionalInformation> on the cover page, verbatim: \"For Info Table Total Number of Entries, the 17,479 includes line items for each security held by each manager. The actual number of unique securities is 3,457.\\n\\nFor Into Table Total Value, 338465354 represents the previous formatting. The 338465354000 is rounded to the nearest dollar.\" -- \"the previous formatting\" is thousands. The filer is stating outright that the infotable rows use the pre-2023 convention while the summaryPage total uses the new one.",
+      "internal_1": "tableValueTotal / SUM(value over all 17,479 rows) = 338465354000 / 338465354 = 1000.000000 EXACTLY.",
+      "implied_price_rows_present_in_trimmed_fixture": [
+        {"issuer": "ABBVIE INC",                 "cusip": "00287Y109", "value": 1095240, "sshPrnamt": 6777055,  "implied_price": 0.161610, "actual_close_2022_12_30": 161.61, "off_by": 1000.0},
+        {"issuer": "AT&T INC",                   "cusip": "00206R102", "value": 888962,  "sshPrnamt": 48286921, "implied_price": 0.018410, "actual_close_2022_12_30": 18.41,  "off_by": 1000.0},
+        {"issuer": "ABBOTT LABS",                "cusip": "002824100", "value": 467067,  "sshPrnamt": 4254185,  "implied_price": 0.109790, "actual_close_2022_12_30": 109.79, "off_by": 1000.0},
+        {"issuer": "ADOBE SYSTEMS INCORPORATED", "cusip": "00724F101", "value": 383435,  "sshPrnamt": 1139378,  "implied_price": 0.336530, "actual_close_2022_12_30": 336.53, "off_by": 1000.0},
+        {"issuer": "AFLAC INC",                  "cusip": "001055102", "value": 320073,  "sshPrnamt": 4449172,  "implied_price": 0.071940, "actual_close_2022_12_30": 71.94,  "off_by": 1000.0},
+        {"issuer": "AIR PRODS & CHEMS INC",      "cusip": "009158106", "value": 269542,  "sshPrnamt": 874399,   "implied_price": 0.308260, "actual_close_2022_12_30": 308.26, "off_by": 1000.0},
+        {"issuer": "ADVANCED MICRO DEVICES INC", "cusip": "007903107", "value": 235719,  "sshPrnamt": 3639318,  "implied_price": 0.064770, "actual_close_2022_12_30": 64.77,  "off_by": 1000.0}
+      ],
+      "full_document_only_rows": [
+        {"issuer": "APPLE INC",     "cusip": "037833100", "value": 5477272, "sshPrnamt": 42155559, "implied_price": 0.129930, "actual_close_2022_12_30": 129.93, "off_by": 1000.0, "in_trimmed_fixture": false},
+        {"issuer": "MICROSOFT CORP","cusip": "594918104", "value": 4831776, "sshPrnamt": 20147510, "implied_price": 0.239820, "actual_close_2022_12_30": 239.82, "off_by": 1000.0, "in_trimmed_fixture": false}
+      ],
+      "mixed_unit_row": {
+        "note": "BONUS: this single filing is NOT uniformly in thousands. Exactly one of its 16,228 consensus-matchable rows is in whole dollars. Not present in the trimmed fixture; recorded here as a full-document fact.",
+        "issuer": "DIMENSIONAL ETF TRUST",
+        "titleOfClass": "ETF",
+        "cusip": "25434V815",
+        "value": 2477000,
+        "sshPrnamt": 100000,
+        "implied_price": 24.77,
+        "consensus_price_from_130_other_filers": 24.77,
+        "off_by": 1.0,
+        "implication": "A per-filing unit heuristic is not sufficient; the unit must be decided per row, or at minimum a per-filing decision must be validated row by row."
+      },
+      "consensus_check": "16,228 of DFA's 17,479 rows have a CUSIP also held by >=50 dollar-denominated 2022Q4 filers. 16,227 come out at ratio 1000.0; 1 comes out at ratio 1.0 (the row above)."
+    }
+  },
+
+  "control_filing": {
+    "role": "CONTROL - same period, same quarter-end prices, value plainly in WHOLE DOLLARS",
+    "cik": "0001067983",
+    "manager": "Berkshire Hathaway Inc",
+    "accession": "0000950123-23-002585",
+    "period": "2022-12-31",
+    "form": "13F-HR",
+    "filed": "2023-02-14",
+    "report_type": "13F COMBINATION REPORT",
+    "form_13f_file_number": "028-04545",
+    "source_urls": {
+      "filing_index": "https://www.sec.gov/Archives/edgar/data/1067983/000095012323002585/index.json",
+      "primary_doc": "https://www.sec.gov/Archives/edgar/data/1067983/000095012323002585/primary_doc.xml",
+      "infotable": "https://www.sec.gov/Archives/edgar/data/1067983/000095012323002585/20651.xml"
+    },
+    "fixture_files": {
+      "primary_doc": "tests/fixtures/units-2023_berkshire_2022q4_dollars_primary_doc.xml",
+      "infotable": "tests/fixtures/units-2023_berkshire_2022q4_dollars_infotable.xml"
+    },
+    "trimmed": false,
+    "note_on_accession_path": "The accession is a filing-agent accession (0000950123 = Donnelley), but the EDGAR archive path is under the SUBJECT cik 1067983, not 950123. Building the path from the accession prefix 404s.",
+    "declared": {
+      "tableEntryTotal": 172,
+      "tableValueTotal": 299007622119,
+      "otherIncludedManagersCount": 14,
+      "isConfidentialOmitted": false
+    },
+    "actual_from_infotable": {
+      "info_table_elements": 172,
+      "option_rows": 0,
+      "sum_of_value_elements": 299007622119
+    },
+    "proof": {
+      "internal_1": "tableValueTotal / SUM(value) = 299007622119 / 299007622119 = 1.000000 EXACTLY. Cover page and rows agree, both in whole dollars.",
+      "consensus_check": "All 172 rows match the cross-filer consensus price at ratio 1.0. Zero rows at ratio 1000.",
+      "implied_price_rows": [
+        {"issuer": "APPLE INC",           "cusip": "037833100", "value": 133289470, "sshPrnamt": 1025856, "implied_price": 129.93, "actual_close_2022_12_30": 129.93},
+        {"issuer": "COCA COLA CO",        "cusip": "191216100", "value": 50888000,  "sshPrnamt": 800000,  "implied_price": 63.61,  "actual_close_2022_12_30": 63.61},
+        {"issuer": "CHEVRON CORP NEW",    "cusip": "166764100", "value": 157412730, "sshPrnamt": 877000,  "implied_price": 179.49, "actual_close_2022_12_30": 179.49},
+        {"issuer": "BANK AMER CORP",      "cusip": "060505104", "value": 129830400, "sshPrnamt": 3920000, "implied_price": 33.12,  "actual_close_2022_12_30": 33.12},
+        {"issuer": "AMERICAN EXPRESS CO", "cusip": "025816109", "value": 169903931, "sshPrnamt": 1149942, "implied_price": 147.75, "actual_close_2022_12_30": 147.75}
+      ],
+      "note": "Berkshire reports one row per sub-manager, so APPLE INC appears 12 times; the row quoted is one of them. Its implied price is exact to the cent."
+    }
+  },
+
+  "head_to_head": {
+    "note": "The cleanest possible statement of the trap: the CONTROL and the TRAP filing report the SAME securities for the SAME quarter-end. No external price source is needed to see the 1000x.",
+    "rows": [
+      {"cusip": "037833100", "issuer": "Apple Inc",   "berkshire_dollars_implied": 129.93, "cullinan_thousands_implied": 0.12993, "ratio": 1000.0},
+      {"cusip": "191216100", "issuer": "Coca-Cola",   "berkshire_dollars_implied": 63.61,  "cullinan_thousands_implied": 0.06361, "ratio": 1000.0},
+      {"cusip": "166764100", "issuer": "Chevron",     "berkshire_dollars_implied": 179.49, "cullinan_thousands_implied": 0.179489, "ratio": 1000.0}
+    ]
+  },
+
+  "population_scan": {
+    "dataset": "SEC bulk Form 13F dataset 2023q1, INFOTABLE.tsv joined to SUBMISSION.tsv (data/bulk/2023q1/)",
+    "scope": "form 13F-HR, periodOfReport = 31-DEC-2022, non-option rows with sshPrnamtType = SH and value > 0, sshPrnamt > 0",
+    "method": "Build a per-CUSIP consensus quarter-end price as the median implied price across filings whose own median implied price is in [5, 10000] (i.e. unambiguously dollar-denominated), keeping CUSIPs held by >=50 such filers. For each filing with >=10 consensus-matchable rows, take median(consensus_price / implied_price).",
+    "filings_scored": 6041,
+    "verdict_counts": {
+      "values_in_THOUSANDS_ratio_500_to_2000": 1159,
+      "values_in_DOLLARS_ratio_0.5_to_2": 4867,
+      "other": 15
+    },
+    "share_still_in_thousands": "1159 / 6041 = 19.2% of scored 2022Q4 13F-HR filings",
+    "combined_declared_tableValueTotal_of_thousands_group_usd": 367640854709,
+    "sanity": "The consensus prices produced by this method reproduce the real 2022-12-30 closes to the cent: AAPL 129.93 (n=4656 filers), MSFT 239.82 (n=4722), SPY 382.43 (n=3004), JNJ 176.65 (n=3790), XOM 110.30 (n=3433), CVX 179.49 (n=3320), KO 63.61 (n=2880), BAC 33.12 (n=2743), AXP 147.75 (n=2033)."
+  },
+
+  "fixture_checksums_sha256": {
+    "units-2023_cullinan_2022q4_thousands_primary_doc.xml": "d537f85bf77bef9e885c7be6cac4ea54af624233bd6206837ad023dc9dded29e",
+    "units-2023_cullinan_2022q4_thousands_infotable.xml": "56bbe8feae73f2ff7f48ea0fa0f0f0c5450b206a39f2e322da3860d9fd4467f1",
+    "units-2023_dfa_2022q4_thousands_primary_doc.xml": "e985aec64b5ea89bc2c45e68eaee8fafc623456fd7b66dd246dfef4109c32bd0",
+    "units-2023_dfa_2022q4_thousands_infotable_trimmed.xml": "08ca9a58c131dcea1599d072f42d780711224327bc116c053e99edfa6e8a3ab8",
+    "units-2023_berkshire_2022q4_dollars_primary_doc.xml": "775ec5178ae4d4ecef606826ec2399afe0a425ce1ecc41739795e80bfdf52da1",
+    "units-2023_berkshire_2022q4_dollars_infotable.xml": "96024fb42e7c8432c5f4f1ece58a44967310530b20db106de6e5b8e1d9c576fc"
+  },
+
+  "notes_for_the_test_author": [
+    "Layer 1 is verbatim (project rule 6): staging these fixtures must reproduce value 85452 for Cullinan's Apple row, NOT 85452000. The unit correction belongs to Layer 2.",
+    "A regression test should assert BOTH directions: the Cullinan and DFA fixtures are detected as thousands, and the Berkshire fixture is NOT (no false positive on a correct filing).",
+    "The cheapest detector needs no price data at all: flag when round(tableValueTotal / SUM(value)) == 1000. It fires on Cullinan and on the full DFA document. It does NOT fire on every offender - e.g. JPMORGAN CHASE 0000019617-23-000198, GEODE 0001214717-23-000005 and T ROWE PRICE 0000080255-23-002756 all put the thousands figure in tableValueTotal too, so their filings are internally consistent and only the implied-price check catches them. Both checks are needed.",
+    "The DFA infotable fixture is TRIMMED to 500 of 17,479 rows. Do not assert its row count against tableEntryTotal (3457) or its value sum against tableValueTotal (338465354000).",
+    "DFA's tableEntryTotal of 3457 is a distinct anomaly from the units trap: it counts unique securities, not rows. Anything that checks entry-count agreement needs to tolerate it (the filer explains it in <additionalInformation>).",
+    "DFA's DIMENSIONAL ETF TRUST row proves the unit can vary WITHIN one document, so 'detect per filing, apply per filing' is not fully safe."
+  ]
+}
