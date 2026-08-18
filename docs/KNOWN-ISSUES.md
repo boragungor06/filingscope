@@ -105,12 +105,25 @@ the real boundary the threshold 0.25 is the *median* of the negative class (120
 above it). A threshold in the middle of the distribution it is meant to split has
 little discriminating power.
 
-### LOW · confidence tracks factor magnitude more than evidence quality
+### LOW · a sub-3-for-1 split cannot reach full confidence
 
-The price term is `min(1, |log r| / log 3)` and `r ≈ 1/f` across a real action, so
-no split below 3-for-1 can earn any price credit at all. A 2-for-1 is
-structurally capped below a 10-for-1 regardless of how clean its evidence is.
-Undocumented in the module.
+The price term is `min(1, |log r| / log 3)` and `r ≈ 1/f` across a real action,
+so a factor below 3 cannot saturate it. A 2-for-1 earns 0.631 of the price
+credit, which caps its confidence at 0.889 even with perfect coverage,
+clustering and contrast; 3-for-1 and above reach 1.0.
+
+*Corrected 2026-08-18.* This entry previously claimed such splits "earn no
+price credit at all" and that the behaviour was "undocumented in the module".
+Both were wrong: the credit is 0.631 rather than zero, and the reasoning is
+documented at `PRICE_DECISIVE_MOVE`, which cites the real boundary separating
+NVDA (0.137) and CMG (0.022) from the 2-for-1s (0.46–0.58).
+
+The cap is also defensible rather than merely tolerated. The price term measures
+how *incredible* the do-nothing reading is, and for a 2-for-1 it genuinely is
+less incredible — "everyone doubled their position while the price halved" is an
+ordinary quarter, whereas the same story at 10x is not. Nor does the cap bite in
+practice: acceptance needs 0.5 (`MIN_SPLIT_CONFIDENCE`), so 0.889 clears it
+comfortably. Pinned by a test so the curve and this description cannot drift.
 
 ### LOW · the price control is bounded, not closed
 

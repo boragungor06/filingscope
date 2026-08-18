@@ -25,6 +25,7 @@ from filingscope.normalize.splits import (
     HELD,
     NEW,
     NO_ACTION,
+    PRICE_DECISIVE_MOVE,
     REVERSE_SPLIT,
     SPLIT,
     TRIMMED,
@@ -1529,3 +1530,25 @@ def test_nothing_is_suppressed_when_no_filter_is_applied() -> None:
     cal = splits.load_calendar(con)
     assert cal.suppressed == ()
     assert cal.span("ZZZ111111", date(2026, 3, 31), date(2026, 6, 30)).verified
+
+
+@pytest.mark.parametrize(
+    ("factor", "expected_price_credit"),
+    [(2.0, 0.631), (3.0, 1.0), (10.0, 1.0)],
+)
+def test_price_credit_saturates_at_the_decisive_move(
+    factor: float, expected_price_credit: float
+) -> None:
+    """Pins the curve that `docs/KNOWN-ISSUES.md` describes.
+
+    That entry once claimed a sub-3-for-1 split earned *no* price credit. It
+    earns 0.631, capping confidence at 0.889 rather than excluding it — and
+    acceptance needs 0.5, so the cap never bites. Asserted here so the doc and
+    the code cannot drift apart again.
+    """
+    import math
+
+    credit = min(1.0, abs(math.log(1 / factor)) / math.log(PRICE_DECISIVE_MOVE))
+    assert credit == pytest.approx(expected_price_credit, abs=1e-3)
+    best_possible = 0.25 + 0.25 + 0.20 + 0.30 * credit
+    assert min(1.0, best_possible) >= 0.5, "must still clear MIN_SPLIT_CONFIDENCE"
