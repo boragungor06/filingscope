@@ -36,10 +36,15 @@ So this is a latent trap in a function nothing currently calls that way, not a
 live defect. Anything new that reaches for `classify_changes` needs to scope the
 resolver first.
 
-### MEDIUM · two real false positives, deliberately not tuned away
+### MEDIUM · SPAC successions cannot be separated from de-SPAC lookalikes
 
-On the real 2024Q3→2024Q4 market the detector accepts 62 successions, of which
-two are provably wrong:
+*Neither false positive below is produced on the current Layer 2 path — see the
+measurement at the end of this entry — but the weakness that admits them is
+untouched, and one of the two is suppressed only by luck. Severity stays MEDIUM
+for that reason: the next boundary is not protected by anything principled.*
+
+On the raw 2024Q3→2024Q4 bulk market the detector accepted 62 successions, of
+which two were provably wrong:
 
 | accepted pair | confidence |
 |---|---|
@@ -223,12 +228,26 @@ while the price moves inversely by exactly that factor is genuinely
 indistinguishable from a split using 13F alone — both hypotheses predict identical
 share and value columns. Not fixable from this data.
 
-### LOW · `SpanFactor.verified` is blind to the loader's filters
+### FIXED 2026-08-18 · `SpanFactor.verified` was blind to the loader's filters
 
 `load_calendar(con, min_confidence=0.9)` against a store holding a detected
-10-for-1 at confidence 0.85 yields a span reported as verified-with-no-split,
+10-for-1 at confidence 0.85 yielded a span reported as verified-with-no-split,
 reintroducing "an absence you cannot interpret" one level above where it was
 fixed.
+
+`SplitCalendar` now records which boundaries a confidence filter withheld an
+action from, `SpanFactor.suppressed` reports the ones inside a given span, and
+`verified` is False while any are present. Demonstrated on exactly the case
+above:
+
+```
+min_confidence=0.0   ratio=10.0  covered=True  suppressed=0  verified=True
+min_confidence=0.9   ratio=1.0   covered=True  suppressed=1  verified=False
+```
+
+Withheld and absent are different claims and now read differently. Suppression
+is scoped per CUSIP. Two mutants confirm both the flag and its scoping are
+load-bearing.
 
 ---
 
