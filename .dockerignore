@@ -1,0 +1,11 @@
+data/
+dist/
+.venv/
+.git/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+tests/
+docs/console.html
+*.duckdb
+.env

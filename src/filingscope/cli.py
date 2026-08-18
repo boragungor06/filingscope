@@ -440,6 +440,27 @@ def serve(
 
 
 @app.command()
+def mcp(
+    db: Annotated[Path | None, typer.Option(help="DuckDB path.")] = None,
+) -> None:
+    """Run the MCP server on stdio, so an agent can query the store directly.
+
+    Needs the `mcp` extra: `uv sync --extra mcp`. Point a client at
+    `uv run filingscope mcp`, or at the `filingscope-mcp` entry point.
+    """
+    import os
+
+    from filingscope.mcp_server import main as run_mcp
+
+    path = _db(db)
+    if not path.exists():
+        typer.echo(f"no store at {path} — run `filingscope backfill` and `build` first", err=True)
+        raise typer.Exit(1)
+    os.environ["FILINGSCOPE_DB"] = str(path)
+    run_mcp()
+
+
+@app.command()
 def status(db: Annotated[Path | None, typer.Option(help="DuckDB path.")] = None) -> None:
     """Summarise what is in the store, including which boundaries have Layer 3."""
     path = _db(db)

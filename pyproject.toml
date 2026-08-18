@@ -14,14 +14,23 @@ dependencies = [
     "typer>=0.12",
     "fastapi>=0.115",
     "uvicorn>=0.30",
+    # DuckDB needs pytz to hand a TIMESTAMPTZ back to Python, and the schema uses
+    # one on every table (`built_at`, `ingested_at`). Any `SELECT *` therefore
+    # requires it. It was previously present only as a transitive dependency of
+    # the optional `prices` extra, so a clean install without extras failed on
+    # the first read.
+    "pytz>=2024.1",
 ]
 
 [project.optional-dependencies]
-mcp = ["mcp>=1.0"]
+mcp = [
+    "mcp>=1.0",
+]
 prices = ["yfinance>=0.2.50"]
 
 [project.scripts]
 filingscope = "filingscope.cli:app"
+filingscope-mcp = "filingscope.mcp_server:main"
 
 [build-system]
 requires = ["hatchling"]
