@@ -194,8 +194,13 @@ print(d.date(y,m,c.monthrange(y,m)[1]))")
 uv run filingscope backfill --period "$Q" --refresh
 uv run filingscope build    --period "$Q"
 uv run filingscope deltas   --period "$Q"
+uv run filingscope tickers  --period "$Q"     # new quarter, new securities
 uv run filingscope export   --out /srv/www/dist
 ```
+
+`tickers` resolves only what it has not already seen, so on a steady quarter it
+is a handful of requests. It is safe to interrupt and safe to omit -- everything
+still works with null symbols, there is just nothing to search by.
 
 ```cron
 0 6 * * *  /srv/filingscope/refresh.sh >> /var/log/filingscope.log 2>&1
@@ -286,6 +291,13 @@ values needed unit correction, when a correction changed a verdict.
 - **Never scrape WhaleWisdom, Fintel, Dataroma, Stockcircle or HedgeFollow.**
   Their terms prohibit it. SEC EDGAR is public domain; everything here comes from
   it directly.
+- **A null `ticker` means unresolved, not "no ticker".** Symbols come from
+  OpenFIGI and are attached for display only; `cusip` is the join key and always
+  will be. Roughly 2% of widely held CUSIPs have no US composite listing there,
+  and those stay null on purpose: asked without that filter, OpenFIGI answers
+  "Exxon" with `EXMOC` and "Honeywell" with `HONEUR`. Render a blank, never a
+  fallback symbol, and never key anything on the ticker — they get reassigned
+  between companies, which is the same class of problem §8.5 exists for.
 - **`data/` does not ship.** It is gitignored and rebuildable. A fresh clone has
   an empty store until you run `backfill` and `build`, which is why option A
   exists — ship the export, not the database.
