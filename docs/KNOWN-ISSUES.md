@@ -17,18 +17,24 @@ Severity is about impact on a user of the shipped product, not on code aesthetic
 
 ## §8.5 — CUSIP succession (`normalize/identifiers.py`)
 
-### MEDIUM-HIGH · share deltas are expressed in the chain's final basis
+### LOW · `classify_changes` restates in the chain's final basis
 
-`classify_changes` restates every row by `resolver.share_factor(cusip)` — the
-product of factors to the *end* of the succession chain. So discovering a new
-succession in a later quarter retro-scales deltas that were already computed for
-earlier boundaries.
+`identifiers.classify_changes` scales every row by `resolver.share_factor(cusip)`
+— the product of factors to the *end* of the succession chain — so a succession
+discovered two quarters later would retro-scale a delta already computed for an
+earlier boundary. "What did this manager buy last quarter" must not change its
+answer because of something that happened afterwards.
 
-**Why it matters for the product:** "what did this manager buy last quarter" must
-not change answer because something happened two quarters later. Anything built
-on top of this should express a delta in the basis *as of that boundary*, not the
-chain's end. This is a design constraint on the Layer 3 delta build, which does
-not exist yet — record it before that work starts.
+**Layer 3 does not use that path.** `derive/deltas.py` builds a resolver scoped
+to the boundary and takes the factor as
+`share_factor(prev_filed) / share_factor(cur_filed)`, which is invariant to any
+edge appended after the boundary. The invariant is pinned by a test that computes
+a boundary, adds a later succession and split, recomputes, and asserts every value
+is unchanged.
+
+So this is a latent trap in a function nothing currently calls that way, not a
+live defect. Anything new that reaches for `classify_changes` needs to scope the
+resolver first.
 
 ### MEDIUM · two real false positives, deliberately not tuned away
 
@@ -188,8 +194,9 @@ The substantive ones left:
 need *two* periods to compare, so they are delta inputs rather than per-period
 Layer 2 corrections. `derive/deltas.py` runs both over each boundary: on the
 2025-12-31 → 2026-03-31 boundary that was 45 successions rescuing 3,807 rows from
-a false exit-plus-new pair, and 12 corporate actions changing 2,373
-classifications.
+a false exit-plus-new pair, and 11 of 12 detected corporate actions changing
+2,365 classifications — the twelfth fell below the confidence floor and is named
+in the build report rather than silently dropped.
 
 **Option value basis is often undetermined.** `normalize/options.py` recovers
 whether an option row's `value` is premium or notional by comparing it against the
