@@ -413,6 +413,33 @@ def export(
 
 
 @app.command()
+def serve(
+    host: Annotated[str, typer.Option(help="Bind address.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(help="Port.")] = 8000,
+    db: Annotated[Path | None, typer.Option(help="DuckDB path.")] = None,
+) -> None:
+    """Serve the read-only JSON API.
+
+    The store is opened read-only, so no route can write even by mistake, and
+    DuckDB's single-writer/many-reader model means a nightly rebuild can run
+    against the same file while this keeps serving.
+
+    The schema is at /openapi.json; a consumer can generate a typed client with
+    `npx openapi-typescript http://HOST:PORT/openapi.json -o filingscope.d.ts`.
+    """
+    import uvicorn
+
+    from filingscope.api.app import create_app
+
+    path = _db(db)
+    if not path.exists():
+        typer.echo(f"no store at {path} — run `filingscope backfill` and `build` first", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"serving {path} read-only at http://{host}:{port}  (schema: /openapi.json)")
+    uvicorn.run(create_app(path), host=host, port=port, log_level="info")
+
+
+@app.command()
 def status(db: Annotated[Path | None, typer.Option(help="DuckDB path.")] = None) -> None:
     """Summarise what is in the store, including which boundaries have Layer 3."""
     path = _db(db)

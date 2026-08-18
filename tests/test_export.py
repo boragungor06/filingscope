@@ -13,7 +13,6 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from filingscope.export import snapshot
 from filingscope.export.snapshot import DISCLOSURE, SNAPSHOT_VERSION, export_all, export_json
 from filingscope.store.db import connect_memory
 
