@@ -684,7 +684,12 @@ def test_every_screen_runs_and_discloses(built: Path, name: str) -> None:
 
     assert result.exit_code == 0, result.output
     assert "quarter-end snapshot and carries no trade dates" in result.output
-    assert "disclosed 45-141 days after the quarter they describe" in result.output
+    # A whole-period view reports the MEDIAN lag rather than quoting the two most
+    # extreme filers as though they were the range, so the exact figures are the
+    # cohort's, not the endpoints'. What must always be present is the lag itself
+    # and the column it came from.
+    assert "days after the quarter they describe" in result.output
+    assert "norm.manager_period.staleness_days_min/max" in result.output
     assert "Not investment advice." in result.output
 
 
@@ -910,3 +915,19 @@ def test_the_lag_comes_from_the_store_and_is_not_a_constant(store: Path) -> None
     assert result.exit_code == 0, result.output
     assert "the real disclosure lag is unknown" in result.output
     assert "45-134" not in result.output
+
+
+def test_a_population_view_reports_typical_lag_not_two_outliers(built: Path) -> None:
+    """`min(min)..max(max)` describes the two most extreme filers in a cohort.
+
+    On the real 2026Q1 store that reads 0-148 days: the 0 is one manager who
+    filed on the quarter end, and the median sits at 41-130. Quoting the extremes
+    as the range makes the data look both fresher and staler than it is, so a
+    whole-period view reports the median and names the full span separately.
+    """
+    result = runner.invoke(app, ["screen", "most-increased", "--db", str(built)])
+
+    assert result.exit_code == 0, result.output
+    assert "typically disclosed" in result.output
+    assert "median" in result.output
+    assert "full span across all filers" in result.output

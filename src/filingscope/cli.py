@@ -156,6 +156,49 @@ def _staleness(
     return (row[0], row[1]) if row else (None, None)
 
 
+def _population_staleness(
+    con: duckdb.DuckDBPyConnection, period: date
+) -> tuple[int | None, int | None, int | None, int | None]:
+    """Typical and extreme disclosure lag across a whole period.
+
+    `min(min)..max(max)` describes two outliers, not a population: on 2026Q1 it
+    reads 0-148 days, where the 0 is a single filer who filed on the quarter end
+    and the median manager sits at 41-130. Quoting the extremes as though they
+    were the range makes the data look both fresher and staler than it is.
+    """
+    if not _has_table(con, "norm", "manager_period"):
+        return (None, None, None, None)
+    row = con.execute(
+        "SELECT median(staleness_days_min), median(staleness_days_max), "
+        "min(staleness_days_min), max(staleness_days_max) "
+        "FROM norm.manager_period WHERE period = ? AND staleness_days_min IS NOT NULL",
+        [period],
+    ).fetchone()
+    if not row or row[0] is None:
+        return (None, None, None, None)
+    return (round(row[0]), round(row[1]), row[2], row[3])
+
+
+def _population_staleness_line(
+    con: duckdb.DuckDBPyConnection, period: date, *, subject: str
+) -> str:
+    lo, hi, floor, ceiling = _population_staleness(con, period)
+    if lo is None:
+        return (
+            f"{subject} carry no staleness in norm.manager_period, so the real disclosure "
+            "lag is unknown."
+        )
+    span = (
+        ""
+        if (lo, hi) == (floor, ceiling)
+        else (f"; the full span across all filers is {floor}-{ceiling}")
+    )
+    return (
+        f"{subject} were typically disclosed {lo}-{hi} days after the quarter they "
+        f"describe (median of norm.manager_period.staleness_days_min/max{span})."
+    )
+
+
 def _staleness_line(lo: int | None, hi: int | None, *, subject: str) -> str:
     if lo is None or hi is None:
         return (
@@ -175,12 +218,15 @@ def _echo_disclosure(
     subject: str,
     options: bool = False,
     price: bool = False,
+    subject_is_sentence: bool = False,
 ) -> None:
     typer.echo("")
     typer.echo(SNAPSHOT_DISCLOSURE)
     if price:
         typer.echo(PRICE_DISCLOSURE)
-    typer.echo(_staleness_line(lo, hi, subject=subject))
+    # A population-wide view passes a finished sentence, because summarising a
+    # cohort's lag needs a median rather than two outliers.
+    typer.echo(subject if subject_is_sentence else _staleness_line(lo, hi, subject=subject))
     if options:
         typer.echo(OPTION_DISCLOSURE)
     typer.echo(SCOPE_DISCLOSURE)
@@ -730,7 +776,13 @@ def deltas(
             )
 
         lo, hi = _staleness(con, later)
-        _echo_disclosure(lo, hi, subject=f"The {later} filings", options=report.option_rows > 0)
+        _echo_disclosure(
+            None,
+            None,
+            subject=_population_staleness_line(con, later, subject=f"The {later} filings"),
+            options=report.option_rows > 0,
+            subject_is_sentence=True,
+        )
     finally:
         con.close()
 
@@ -1027,7 +1079,12 @@ def screen(
             _echo_crowding(con, name, found, limit=limit, min_holders=min_holders)
 
         lo, hi = _staleness(con, found)
-        _echo_disclosure(lo, hi, subject=f"The {found} filings")
+        _echo_disclosure(
+            None,
+            None,
+            subject=_population_staleness_line(con, found, subject=f"The {found} filings"),
+            subject_is_sentence=True,
+        )
     finally:
         con.close()
 

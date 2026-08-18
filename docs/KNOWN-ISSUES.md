@@ -87,25 +87,16 @@ outright. False negative, not a false positive.
 
 ## §8.6 — split detection (`normalize/splits.py`)
 
-### MEDIUM · a mutation-coverage regression
+### LOW · stock dividends below 5% are undetectable, by choice
 
-`MIN_SUPPORT_SHARE → 0.0` and `MIN_SUPPORTING_HOLDERS → 1` both survive the full
-suite. The *first* review recorded both as caught, so the remediation traded
-coverage of these two gates for coverage of others.
+`21/20` and smaller are deliberately outside the candidate space: at the snap
+tolerance a 21/20 candidate would claim every median from roughly 1.03 to 1.07,
+which is an ordinary quarter of accumulation. Buying that coverage would cost
+more than it returns. Pinned by a test asserting the decline.
 
-They are load-bearing: with the gate off, a 200-holder population where only 8
-managers (4%) cluster within ±1% of the candidate — the rest spread ±2–45% — is
-accepted as a SPLIT at confidence 0.679. The default correctly refuses it.
-
-### MEDIUM · stock dividends: candidate space widened, detection unproven
-
-`11/10`, `9/8`, `6/5` and `5/4` now exist as candidates, and the tests assert
-`snap_to_simple_ratio(1.1) == Fraction(11, 10)`. But that tests a component, not
-the behaviour — no test shows a 10% stock dividend surviving the consensus and
-price gates end to end, and the re-review found real-market counter-evidence on
-the very boundary the module is calibrated against.
-
-Treat "10% and 12.5% dividends are detectable" as unverified.
+10%, 12.5%, 20%, 25% and 3-for-2 *are* detected end to end — verified through
+the whole pipeline to a verdict, not just at `snap_to_simple_ratio` — and an
+accumulation wave at the same scale is refused by the price control.
 
 ### MEDIUM · `MAX_OLD_BASIS_SHARE` sits at the median, not in a gap
 
@@ -156,7 +147,17 @@ was confirmed to fail when the fix is reverted.
 | `manager` printed `Disclosed None-None days` | — | Routed through `_staleness_line` |
 | `manager --db <missing>` raised a raw DuckDB traceback | — | Uses `_open_reader` |
 | §8.5 scoping stranded stragglers on every boundary after a rename was detected | CIK 0000312069 filed Teekay's retired CUSIP a year after the change | The guard is now one-sided: an edge detected *later* is still excluded (so a published delta cannot move), but one detected *earlier* stays applicable |
+| Screen staleness quoted two outliers as the range | `0-148 days` on 2026Q1, where the 0 was one filer who filed on the quarter end and the median manager sat at 41-130 | Whole-period views report the median and name the full span separately |
+| `share_delta` disagreed with `shares - prev_shares_adjusted` by one share on 147 rows | Both derive from one unrounded value — 73,299 × 1.5 is 109,948.5 — and were rounded independently | The delta is derived from the rounded restatement. Identity violations: 0 of 2,741,561 |
+| `MIN_SUPPORT_SHARE` and `MIN_SUPPORTING_HOLDERS` survived mutation | With the gates off, a population where 5 of 100 holders cluster on a factor is accepted as a split | Populations built to an exact support count isolate each gate; all three consensus gates now killed |
 | No confidence floor on the §8.6 path, so a weak verdict rewrote real positions | FEDERATED HERMES scored 0.394 on a 9/8 shape with 16.7% support; it restated CIK 0001848237's 9,314 shares as 10,478 and called an unchanged position `TRIMMED` | `MIN_SPLIT_CONFIDENCE = 0.5`, and declined verdicts are *named* in the build report rather than silently absent |
+
+**A note on the mutation harness.** Python validates a cached `.pyc` on
+(mtime, size), so restoring a mutant of the *same byte length* — `0.0` for `2.0`
+— can leave stale bytecode in place. A gate then reports as covered when the run
+never used the real source. That happened here: it made a green suite look
+broken and briefly hid two live gates. `scripts/mutate.py` clears `__pycache__`
+around every run, and every mutation claim in this document was re-verified with it.
 
 **A note on the §8.5 asymmetry.** The scoping guard has to be one-sided, and it
 is easy to get wrong in either direction. Requiring `from_period >= prev_period`
@@ -182,11 +183,6 @@ The substantive ones left:
 - **`highest_conviction` ranks a wide tie.** `top10_weight` is exactly 1.0 for
   any book of ten names or fewer — 878 of 8,736 managers. The tiebreak is now
   book size, which is defensible but arbitrary.
-- **Screen staleness is a two-outlier range**, not a description of the
-  population: `min(staleness_days_min)` to `max(staleness_days_max)` over all
-  10,648 managers.
-- **148 rows violate `share_delta = shares - prev_shares_adjusted` by one share**,
-  from independent rounding of the same unrounded float.
 
 ## Cross-cutting
 

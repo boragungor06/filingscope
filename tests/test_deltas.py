@@ -1137,3 +1137,24 @@ def test_a_rename_detected_later_never_reaches_an_earlier_boundary() -> None:
 
     assert deltas.boundary_successions([detected_at_q2_q3], Q1, Q2) == ()
     assert len(deltas.boundary_successions([detected_at_q2_q3], Q2, Q3)) == 1
+
+
+def test_the_share_delta_identity_holds_after_rounding() -> None:
+    """`share_delta = shares - prev_shares_adjusted`, exactly, as the schema says.
+
+    Both derive from one unrounded number — a 3-for-2 on 73,299 shares gives
+    109,948.5 — and rounding each independently leaves them a share apart. 147
+    rows on the real 2026Q1 boundary did exactly that. A consumer recomputing
+    the difference has to get the same answer the column reports.
+    """
+    from filingscope.normalize import splits
+
+    verdict = splits.classify_delta(73_299, 341_855, factor=1.5, hold_band_pct=5.0)
+    prev_adjusted = round(verdict.shares_before_adjusted)
+    assert prev_adjusted == 109_948  # 109,948.5, rounded once
+
+    # Rounding the unrounded delta separately is what produced the mismatch.
+    independently_rounded = round(verdict.share_delta)
+    derived = 341_855 - prev_adjusted
+    assert independently_rounded != derived, "the two roundings really do disagree"
+    assert derived == 231_907

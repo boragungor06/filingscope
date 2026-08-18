@@ -882,7 +882,17 @@ def _delta_row(
         raw_classification = verdict.raw_classification
         is_split_corrupted = verdict.split_corrupted
         prev_adjusted = _as_int(verdict.shares_before_adjusted)
-        share_delta = _as_int(verdict.share_delta)
+        # Derive the delta from the ROUNDED restatement rather than rounding the
+        # unrounded one separately. Both come from the same value — 73,299 x 1.5
+        # is 109,948.5 — and rounding each independently leaves them disagreeing
+        # by a share, so the identity the schema states
+        # (`share_delta = shares - prev_shares_adjusted`) fails on 147 real rows.
+        # The classification is unaffected: it is decided on the ratio, which
+        # moves by well under a thousandth of a percent.
+        if prev_adjusted is not None and shares is not None:
+            share_delta = shares - prev_adjusted
+        else:
+            share_delta = _as_int(verdict.share_delta)
         share_delta_pct = verdict.share_delta_pct
         if classification == EXITED:
             # The position is gone; `shares = 0` is the fact, and `prev_cusip`
