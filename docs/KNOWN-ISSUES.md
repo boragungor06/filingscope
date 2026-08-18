@@ -98,12 +98,46 @@ more than it returns. Pinned by a test asserting the decline.
 the whole pipeline to a verdict, not just at `snap_to_simple_ratio` — and an
 accumulation wave at the same scale is refused by the price control.
 
-### MEDIUM · `MAX_OLD_BASIS_SHARE` sits at the median, not in a gap
+### LOW · `MAX_OLD_BASIS_SHARE` is a ceiling, not a discriminator — and one threshold serves two populations
 
-Presented as calibrated, but measured across 262 candidate-stage securities on
-the real boundary the threshold 0.25 is the *median* of the negative class (120
-above it). A threshold in the middle of the distribution it is meant to split has
-little discriminating power.
+*Re-measured 2026-08-18 across eight boundaries (2024-03-31 → 2026-03-31), 115
+accepted actions, against the single boundary and 12 actions the original
+calibration used.*
+
+The positive class runs:
+
+```
+min 0.000   median 0.044   p90 0.118   p95 0.133   p99 0.242   max 0.250
+```
+
+So 0.25 rejects **0 of 115** genuine actions — it sits exactly at the ceiling of
+the true class, not in the middle of it. Lowering it starts costing real
+detections immediately: 0.20 loses one, 0.15 loses five. The earlier framing
+("the median of the negative class") described the *negative* side and read as
+though recall were suffering; it is not, and the gate does what its own comment
+claims — a backstop for the thinly-held case the price column cannot judge,
+rather than a filter carrying the census.
+
+The real defect is that **one threshold serves two populations with different
+physics**:
+
+| | n | median | max |
+|---|---|---|---|
+| SPLIT | 108 | 0.043 | **0.174** |
+| REVERSE-SPLIT | 7 | 0.160 | **0.250** |
+
+A reverse split cashes out odd lots and sub-round-lot holders, so more of the
+base legitimately remains on the pre-boundary count. Forward splits never come
+close to 0.25 — the gate is 44% looser than the widest one observed — while
+every action actually pressed against it is a reverse split, one of them
+(`003009107`, 1-for-6) sitting on 0.250 exactly, with zero margin.
+
+Not acted on, deliberately: n=7 is anecdote by this module's own standard, the
+same standard `min_switchers` applies to a cohort. Splitting the threshold by
+action type is the right change once enough reverse splits exist to calibrate
+one. The negative class was *not* re-measured here — that needs the candidate
+stage re-run across all eight boundaries — so no claim is made about how many
+false positives a looser forward-split gate would admit.
 
 ### LOW · a sub-3-for-1 split cannot reach full confidence
 

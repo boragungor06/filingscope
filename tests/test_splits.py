@@ -23,6 +23,7 @@ from filingscope.normalize.splits import (
     ADDED,
     EXITED,
     HELD,
+    MAX_OLD_BASIS_SHARE,
     NEW,
     NO_ACTION,
     PRICE_DECISIVE_MOVE,
@@ -1552,3 +1553,22 @@ def test_price_credit_saturates_at_the_decisive_move(
     assert credit == pytest.approx(expected_price_credit, abs=1e-3)
     best_possible = 0.25 + 0.25 + 0.20 + 0.30 * credit
     assert min(1.0, best_possible) >= 0.5, "must still clear MIN_SPLIT_CONFIDENCE"
+
+
+def test_max_old_basis_share_still_clears_every_action_ever_detected() -> None:
+    """The gate must stay at or above the true class's observed ceiling.
+
+    Measured across eight real boundaries (2024-03-31 -> 2026-03-31, 115
+    accepted actions) the positive class tops out at 0.250 — a 1-for-6 reverse
+    split, `003009107`, sitting on the threshold with no margin at all.
+    Lowering `MAX_OLD_BASIS_SHARE` below that starts rejecting genuine
+    corporate actions immediately: 0.20 loses one, 0.15 loses five.
+
+    Forward splits are a different population entirely (max 0.174), which is
+    why this is expressed as a floor on the constant rather than a range.
+    """
+    observed_ceiling = 0.250
+    assert observed_ceiling <= MAX_OLD_BASIS_SHARE, (
+        f"{MAX_OLD_BASIS_SHARE} would reject a real 1-for-6 reverse split; "
+        "see docs/KNOWN-ISSUES.md for the eight-boundary measurement"
+    )
