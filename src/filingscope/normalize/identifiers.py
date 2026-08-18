@@ -219,6 +219,23 @@ WEIGHT_NAME = 0.15
 WEIGHT_VALUE = 0.08
 BONUS_CINS_PREFIX = 0.07
 
+#: Characters 1-6 of a CUSIP *are* the issuer; only 7-8 identify the issue. Two
+#: identifiers sharing that base are therefore two securities of one company,
+#: which is exactly what a reverse split or a new share class produces — and it
+#: is a structural fact, not a heuristic like a name or a holder overlap.
+#:
+#: Measured across eight boundaries and 431 recorded successions: where the base
+#: matches, the issuer *name* also matches 98.4% of the time; where it differs,
+#: 47.8%. That is a stronger signal than the CINS prefix already bonused above,
+#: so it is weighted above it.
+#:
+#: It buys recall, not precision. Genuine same-issuer successions were clustering
+#: just under the gate — SOS LIMITED, LUXURBAN HOTELS, SOBR SAFE, URBAN ONE,
+#: GEOVAX LABS, all name-identical on both sides, all scoring 0.61-0.64 against
+#: MIN_CONFIDENCE 0.65. A de-SPAC gets nothing here, correctly: a blank-cheque
+#: company merging into a target genuinely changes issuer, so the bases differ.
+BONUS_SAME_ISSUER = 0.10
+
 #: A CUSIP that fails its own check digit is probably a transcription error
 #: (§8.7), and the "succession" of a typo is a data-entry artefact rather than a
 #: corporate action. Halve rather than veto: the consensus may still be real.
@@ -646,6 +663,7 @@ def _score_pair(
     name_score = max(name_agreement, _clamp((name_similarity - 0.5) / 0.5))
     value_score = _value_score(value_ratio)
     cins_changed = old[:1].isalpha() and new[:1].isalpha() and old[:1].upper() != new[:1].upper()
+    same_issuer = old[:6].upper() == new[:6].upper()
 
     confidence = (
         WEIGHT_CONSENSUS * consensus
@@ -653,6 +671,7 @@ def _score_pair(
         + WEIGHT_NAME * name_score
         + WEIGHT_VALUE * value_score
         + (BONUS_CINS_PREFIX if cins_changed else 0.0)
+        + (BONUS_SAME_ISSUER if same_issuer else 0.0)
     )
 
     old_ok = has_valid_check_digit(old)

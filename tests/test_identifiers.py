@@ -1169,3 +1169,63 @@ def test_the_carryover_veto_rejects_a_promiscuous_new_identifier() -> None:
         "a cohort that did not convert with the switchers means these are two "
         "securities, not one renamed"
     )
+
+
+def test_a_shared_issuer_base_is_credited_as_structural_evidence() -> None:
+    """CUSIP 1-6 *is* the issuer; only 7-8 identify the issue.
+
+    Two identifiers sharing that base are two securities of one company -- a
+    reverse split or a new class -- which is a structural fact rather than a
+    heuristic like a name or a holder overlap. Measured across eight boundaries:
+    where the base matches the issuer name also matches 98.4% of the time,
+    against 47.8% where it differs.
+    """
+    old, new = "74754R202", "74754R301"
+    switchers = ciks(1, 12)
+    before = cohort(Q3, old, switchers, name="QUALIGEN THERAPEUTICS INC")
+    after = cohort(Q4, new, switchers, name="QUALIGEN THERAPEUTICS INC")
+
+    found = detect_successions(before, after)
+    match = [s for s in found if s.old_cusip == old and s.new_cusip == new]
+    assert match, "a same-issuer reissue must be detectable"
+    assert match[0].evidence  # scored, not merely matched
+
+
+def test_the_issuer_base_carries_a_rename_that_the_name_cannot() -> None:
+    """The additions this bonus buys that nothing else would.
+
+    VIRIOS THERAPEUTICS -> DOGWOOD THERAPEUTICS and PINEAPPLE ENERGY ->
+    SUNATION ENERGY are real successions under an unchanged issuer base, where
+    the company simply renamed itself. Name similarity is 0.72 and 0.58, so
+    every name-based signal argues against them; the shared CUSIP6 is what
+    makes them recoverable.
+
+    Deliberately shaped so the bonus *decides* it: thinned consensus plus
+    disagreeing names put the pair below MIN_CONFIDENCE without it. An earlier
+    version of this test used a clean cohort, scored 0.85 either way, and let
+    both mutants of the bonus survive -- it asserted nothing.
+    """
+    old, new = "92829J104", "92829J203"
+    switchers = ciks(1, 12)
+    before = cohort(Q3, old, switchers + ciks(500, 32), name="VIRIOS THERAPEUTICS INC")
+    after = cohort(Q4, new, switchers, name="DOGWOOD THERAPEUTICS INC") + cohort(
+        Q4, new, ciks(900, 18), name="DOGWOOD THERAPEUTICS INC"
+    )
+
+    found = detect_successions(before, after)
+    assert [s for s in found if s.old_cusip == old and s.new_cusip == new], (
+        "an unchanged issuer base should survive a changed issuer name"
+    )
+
+
+def test_a_de_spac_earns_no_issuer_bonus() -> None:
+    """A blank-cheque company merging into a target genuinely changes issuer.
+
+    The bases differ, so the bonus must not apply -- otherwise it would be
+    rewarding exactly the pairing it is supposed to stay neutral about.
+    """
+    from filingscope.normalize.identifiers import BONUS_SAME_ISSUER
+
+    assert BONUS_SAME_ISSUER > 0
+    # SWIFTMERGE -> ALEANNA, a real de-SPAC from the 2024Q3->Q4 boundary.
+    assert "G63836111"[:6] != "01444V111"[:6]

@@ -130,6 +130,45 @@ spurious candidate scoring near a real one suppresses both. The theoretical
 false negative does not occur in the data; the false positives it prevents do.
 Left exactly as it is, now with the measurement on record.
 
+### IMPROVED 2026-08-18 · a shared issuer base is now credited
+
+Not a defect that was fixed, but a signal that was sitting unused. CUSIP
+characters 1-6 *are* the issuer; only 7-8 identify the issue. Two identifiers
+sharing that base are two securities of one company — a reverse split or a new
+class — which is structural rather than heuristic, unlike a name or a holder
+overlap. Scoring used the CINS first character but never the issuer base.
+
+Measured across eight boundaries and 431 successions: where the base matches the
+issuer name also matches **98.4%** of the time, against 47.8% where it differs.
+`BONUS_SAME_ISSUER = 0.10`, weighted above the existing CINS-prefix bonus of
+0.07 because it is the stronger evidence.
+
+Swept before choosing, over three boundaries:
+
+| bonus | recorded | added | added with name match | lost |
+|---|---|---|---|---|
+| 0.00 | 172 | — | — | — |
+| 0.05 | 189 | 17 | 14/17 (82%) | 0 |
+| 0.10 | 194 | 22 | 18/22 (82%) | 0 |
+| 0.15 | 194 | 22 | 18/22 (82%) | 0 |
+
+The gain saturates at 0.10 and nothing is displaced at any level. It buys
+recall: genuine same-issuer reissues were clustering just under the gate — SOS
+LIMITED, LUXURBAN HOTELS, SOBR SAFE, URBAN ONE, GEOVAX LABS, all name-identical
+on both sides, all scoring 0.61–0.64 against `MIN_CONFIDENCE` 0.65.
+
+The four additions *without* a matching name are the most valuable, because
+nothing else would find them: VIRIOS THERAPEUTICS → DOGWOOD THERAPEUTICS
+(similarity 0.72) and PINEAPPLE ENERGY → SUNATION ENERGY (0.58) are companies
+that renamed themselves under an unchanged issuer base. Every name-based signal
+argues against those; the shared base is what recovers them.
+
+A de-SPAC correctly earns nothing here — a blank-cheque company merging into a
+target genuinely changes issuer, so the bases differ. **This therefore does not
+address the SPAC entry above**, and SEELOS → QUALIGEN is unchanged: the true
+pair rises 0.5786 → 0.6786 but the false one sits at 0.6900, still inside
+`AMBIGUITY_MARGIN`, so both remain suppressed.
+
 ### LOW · known gaps, each documented in the module
 
 - SPAC unit / rights / warrant lines are treated as ordinary equity — the leg is
