@@ -157,11 +157,30 @@ recall: genuine same-issuer reissues were clustering just under the gate — SOS
 LIMITED, LUXURBAN HOTELS, SOBR SAFE, URBAN ONE, GEOVAX LABS, all name-identical
 on both sides, all scoring 0.61–0.64 against `MIN_CONFIDENCE` 0.65.
 
-The four additions *without* a matching name are the most valuable, because
-nothing else would find them: VIRIOS THERAPEUTICS → DOGWOOD THERAPEUTICS
-(similarity 0.72) and PINEAPPLE ENERGY → SUNATION ENERGY (0.58) are companies
-that renamed themselves under an unchanged issuer base. Every name-based signal
-argues against those; the shared base is what recovers them.
+**Rebuilt across all eight boundaries after the change: 431 → 475
+successions, +44 added, 0 lost, and all 44 share an issuer base** — the
+mechanism and nothing else. The sweep predicted this on three boundaries and it
+held at full scale.
+
+37 of the 44 have a matching issuer name. The other seven are the ones nothing
+else would find, because the name evidence argues *against* every one of them:
+
+| | name similarity |
+|---|---|
+| SILVERSUN TECHNOLOGIES → QXO INC | 0.08 |
+| MESA AIR GROUP → REPUBLIC AWYS HLDGS | 0.22 |
+| AEROVATE THERAPEUTICS → JADE BIOSCIENCES | 0.32 |
+| IKENA ONCOLOGY → IMAGENEBIO | 0.33 |
+| PINEAPPLE ENERGY → SUNATION ENERGY | 0.58 |
+| HERZFELD CREDIT INCOME → HERZFELD CARIBBEAN BASIN | 0.61 |
+| VIRIOS THERAPEUTICS → DOGWOOD THERAPEUTICS | 0.72 |
+
+Each is a reverse merger or rename under an unchanged issuer, the shape where a
+name-similarity signal is not merely weak but actively misleading.
+
+The 475 successions now rescue **31,171 manager-positions** across the eight
+boundaries — an average of 66 each — that would otherwise read as a sale plus an
+unrelated purchase.
 
 A de-SPAC correctly earns nothing here — a blank-cheque company merging into a
 target genuinely changes issuer, so the bases differ. **This therefore does not
