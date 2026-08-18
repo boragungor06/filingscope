@@ -1275,3 +1275,195 @@ def test_the_real_nvda_population_votes_ten_for_one() -> None:
         == 0
     )
     con.close()
+
+
+# ---------------------------------------------------------------------------
+# The consensus gates, each isolated
+#
+# `_population` blurs holders with a drift pattern, which is realistic but gives
+# no exact control over how many land on the candidate. These gates are numeric
+# thresholds, so pinning them needs a population built to an exact support count.
+# ---------------------------------------------------------------------------
+
+
+def _tuned_population(
+    *,
+    holders: int,
+    supporting: int,
+    ratio: float = 2.0,
+    price_before: float = 100.0,
+    price_move: float = 1.2,
+) -> list[HolderPair]:
+    """`supporting` holders land exactly on `ratio`; the rest miss it.
+
+    The misses are placed symmetrically either side, far enough out to fall
+    outside CLUSTER_TOLERANCE but never at 1.0 — so the median still snaps to
+    the candidate and the unchanged spike stays empty, leaving the support
+    gates as the only thing that can reject the population.
+    """
+    price_after = price_before * price_move / ratio
+    pairs: list[HolderPair] = []
+    misses = holders - supporting
+    for i in range(holders):
+        if i < supporting:
+            own = ratio
+        else:
+            # Alternate above and below so the median is unmoved.
+            step = 0.05 + 0.01 * ((i - supporting) // 2)
+            own = ratio + step if (i - supporting) % 2 == 0 else ratio - step
+        shares_before = 100_000 + i * 137
+        shares_after = shares_before * own
+        pairs.append(
+            HolderPair(
+                cik=f"{i:010d}",
+                cusip=NVDA,
+                shares_before=shares_before,
+                shares_after=shares_after,
+                value_before=shares_before * price_before,
+                value_after=shares_after * price_after,
+            )
+        )
+    assert misses >= 0
+    return pairs
+
+
+def test_a_thin_cluster_in_a_large_population_is_refused() -> None:
+    """MIN_SUPPORT_SHARE. Five holders out of a hundred agreeing on a factor is
+    not a corporate action, however exactly they agree.
+
+    Enough holders support it to clear MIN_SUPPORTING_HOLDERS, so only the share
+    threshold can reject this — which is what makes it a test of that gate
+    rather than of the count beside it.
+    """
+    pairs = _tuned_population(holders=100, supporting=5)
+    action = _infer(pairs)
+
+    assert action.action_type == NO_ACTION
+    assert action.method == "consensus-too-weak"
+    assert action.evidence.supporting_holders == 5
+    assert action.evidence.support_share == pytest.approx(0.05)
+
+    # The same population is accepted once the share floor is removed, which is
+    # what the default is there to prevent.
+    assert _infer(pairs, min_support_share=0.0).action_type == SPLIT
+
+
+def test_a_handful_of_holders_agreeing_is_refused_however_large_the_share() -> None:
+    """MIN_SUPPORTING_HOLDERS. Three managers out of twenty is 15% — past the
+    share floor — but three managers are not a consensus about anything."""
+    pairs = _tuned_population(holders=20, supporting=3)
+    action = _infer(pairs)
+
+    assert action.action_type == NO_ACTION
+    assert action.method == "consensus-too-weak"
+    assert action.evidence.supporting_holders == 3
+    assert action.evidence.support_share >= 0.10
+
+    assert _infer(pairs, min_supporting_holders=1).action_type == SPLIT
+
+
+def test_a_genuine_split_clears_both_support_gates() -> None:
+    """The control: the same construction with a real cluster is accepted, so
+    the two tests above are rejecting for the stated reason and not because the
+    fixture cannot produce a split at all."""
+    action = _infer(_tuned_population(holders=100, supporting=30))
+    assert action.action_type == SPLIT
+    assert action.evidence.support_share == pytest.approx(0.30)
+
+
+# ---------------------------------------------------------------------------
+# Stock dividends, end to end
+#
+# The candidate space contains 11/10, 9/8, 6/5 and 5/4, and `snap_to_simple_ratio`
+# was tested directly. That tests a component: it says nothing about whether a
+# dividend-shaped population survives the consensus and price gates, which is the
+# claim anyone reading the module actually relies on.
+# ---------------------------------------------------------------------------
+
+
+def _rebased(
+    ratio: float,
+    *,
+    holders: int = 200,
+    support: float = 0.35,
+    price_before: float = 100.0,
+    price_move: float = 1.0,
+    purchase: bool = False,
+) -> list[HolderPair]:
+    """A population that moved by `ratio`.
+
+    `purchase=True` leaves the price where it was — managers bought more of the
+    same thing. Otherwise the price rebases by the factor, which is what an
+    issuer distributing shares does and what separates the two cases.
+    """
+    price_after = price_before * price_move
+    if not purchase:
+        price_after /= ratio
+    pairs: list[HolderPair] = []
+    supporting = int(holders * support)
+    for i in range(holders):
+        if i < supporting:
+            own = ratio
+        else:
+            step = 0.04 + 0.004 * ((i - supporting) // 2)
+            own = ratio + step if (i - supporting) % 2 == 0 else ratio - step
+        before = 100_000 + i * 137
+        pairs.append(
+            HolderPair(
+                cik=f"{i:010d}",
+                cusip=NVDA,
+                shares_before=before,
+                shares_after=before * own,
+                value_before=before * price_before,
+                value_after=before * own * price_after,
+            )
+        )
+    return pairs
+
+
+@pytest.mark.parametrize(
+    ("label", "ratio", "expected"),
+    [
+        ("10% stock dividend", 1.1, Fraction(11, 10)),
+        ("12.5% stock dividend", 1.125, Fraction(9, 8)),
+        ("20% stock dividend", 1.2, Fraction(6, 5)),
+        ("25% stock dividend", 1.25, Fraction(5, 4)),
+        ("3-for-2", 1.5, Fraction(3, 2)),
+    ],
+)
+def test_a_stock_dividend_survives_every_gate(label: str, ratio: float, expected: Fraction) -> None:
+    """Not just the snap: the whole pipeline, ending in a verdict.
+
+    US banks and REITs distribute shares at these rates routinely, and without
+    this every holder of one is reported as having added to the position.
+    """
+    action = _infer(_rebased(ratio))
+    assert action.action_type == SPLIT, f"{label} was refused: {action.method}"
+    assert Fraction(action.numerator, action.denominator) == expected
+
+
+def test_an_accumulation_wave_at_dividend_scale_is_not_a_dividend() -> None:
+    """The reason small ratios are dangerous.
+
+    A 10% increase across a population is an ordinary quarter of buying, and it
+    is only distinguishable from a 10% distribution by what the price did: an
+    issuer distributing shares rebases the price, a wave of buyers does not.
+    """
+    dividend = _infer(_rebased(1.1))
+    buying = _infer(_rebased(1.1, purchase=True))
+
+    assert dividend.action_type == SPLIT
+    assert buying.action_type == NO_ACTION
+    assert buying.method == "price-control-rejected"
+
+
+def test_a_five_percent_move_is_declined_rather_than_guessed() -> None:
+    """The documented gap, pinned so it cannot change silently.
+
+    21/20 is not in the candidate space: at the snap tolerance it would claim
+    every median from roughly 1.03 to 1.07, which is an ordinary quarter of
+    accumulation. Buying that coverage would cost more than it returns.
+    """
+    action = _infer(_rebased(1.05))
+    assert action.action_type == NO_ACTION
+    assert action.method == "no-simple-factor"
