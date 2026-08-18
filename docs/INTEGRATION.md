@@ -291,6 +291,13 @@ values needed unit correction, when a correction changed a verdict.
 - **Never scrape WhaleWisdom, Fintel, Dataroma, Stockcircle or HedgeFollow.**
   Their terms prohibit it. SEC EDGAR is public domain; everything here comes from
   it directly.
+- **Filter `manager_absent_from_prev_period_book_is_new_to_the_record` out of
+  any value ranking.** When a manager files no book in the previous quarter,
+  every position it reports is NEW by construction rather than by trading, and
+  fund families reorganise their registrants regularly. Vanguard did into
+  2026-03-31: three new CIKs, **68.5% of all NEW dollars at that boundary**,
+  zero shares traded. Holder-count screens shrug this off; a "biggest new
+  positions" page built on raw `mart.position_delta` is dominated by it.
 - **A null `ticker` means unresolved, not "no ticker".** Symbols come from
   OpenFIGI and are attached for display only; `cusip` is the join key and always
   will be. Roughly 2% of widely held CUSIPs have no US composite listing there,

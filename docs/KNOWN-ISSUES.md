@@ -207,6 +207,27 @@ a false exit-plus-new pair, and 11 of 12 detected corporate actions changing
 2,365 classifications — the twelfth fell below the confidence floor and is named
 in the build report rather than silently dropped.
 
+**A filer reorganising its entities looks like the largest buying in the
+file.** Vanguard split VANGUARD GROUP INC ($6,898bn at 2025-12-31) into nine
+separate registrants for 2026-03-31. Every position in that book therefore
+EXITED under the old CIK and appeared NEW under the new ones. Measured at that
+boundary: **$5,957bn of NEW value from three CIKs that did not exist a quarter
+earlier — 68.5% of every NEW dollar** — against $6,898bn of matching EXITED. Not
+one share was traded.
+
+`derive/deltas.py` does flag it (`manager_absent_from_prev_period_book_is_new_
+to_the_record` on all 7,157 rows) and `mart.manager_change.book_disappeared_
+reason` records the other side, so the data is honest. What is missing is
+*resolution*: nothing links the old CIK to the successors the way §8.5 links a
+retired CUSIP to its replacement. This is the same problem one level up, on
+managers instead of securities, and it is unsolved.
+
+Crowding screens survive it — three phantom holders against thousands is noise.
+Anything ranked by **value** does not: a "biggest new positions" view built from
+`mart.position_delta` without filtering that flag is 68.5% wrong at this
+boundary. `filingscope holders` marks such rows with `*` and a footnote; any
+other consumer must filter the flag itself.
+
 **Roughly 2% of widely held CUSIPs have no ticker, permanently.** Symbols come
 from OpenFIGI's US composite (`sources/openfigi.py`), and some securities have no
 entry under it: Exxon (`30231G102`) and Honeywell (`438516106`) are both in the

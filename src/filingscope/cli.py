@@ -117,6 +117,11 @@ _HOLDER_CAVEAT = (
 )
 
 
+#: Set by `derive/deltas.py` when a manager has no prior-period book at all, so
+#: every position it reports is NEW by construction rather than by trading.
+_FIRST_FILING_FLAG = "manager_absent_from_prev_period_book_is_new_to_the_record"
+
+
 def _parse_date(value: str) -> date:
     try:
         return datetime.strptime(value, "%Y-%m-%d").date()
@@ -911,9 +916,11 @@ def holders(
         )
         typer.echo(_HOLDER_CAVEAT)
 
+        starred = False
         typer.echo(f"\n{'manager':<44} {'shares':>16} {'value $':>18} {'change':>12}")
         for row in con.execute(
-            f"""SELECT m.manager_name, p.shares, p.value_usd, d.classification, d.share_delta
+            f"""SELECT m.manager_name, p.shares, p.value_usd, d.classification, d.share_delta,
+                       coalesce(list_contains(d.quality_flags, ?), FALSE) AS filer_is_new
                 FROM norm.position p
                 LEFT JOIN norm.manager_period m ON m.cik = p.cik AND m.period = p.period
                 LEFT JOIN mart.position_delta d
@@ -921,11 +928,27 @@ def holders(
                       AND d.cusip = p.cusip AND d.leg = p.leg
                 WHERE p.cusip IN ({marks}) AND p.period = ? AND p.leg = 'EQUITY'
                 ORDER BY p.value_usd DESC LIMIT ?""",
-            [*cusips, found_period, top],
+            [_FIRST_FILING_FLAG, *cusips, found_period, top],
         ).fetchall():
             name = (row[0] or "?")[:42]
+            # NEW means two different things and they must not look alike: a
+            # manager that bought, versus a manager that did not exist here
+            # last quarter. Vanguard reorganised its filing entities into the
+            # 2026-03-31 quarter, and the three new CIKs alone account for
+            # 68.5% of every NEW dollar at that boundary without trading a
+            # share. Unmarked, that reads as the largest buying in the file.
             change = row[3] or "-"
+            if row[5]:
+                change = f"{change}*"
             typer.echo(f"{name:<44} {row[1]:>16,} ${int(row[2]):>17,} {change:>12}")
+            starred = starred or bool(row[5])
+        if starred:
+            typer.echo(
+                "\n* this manager filed no book at all last quarter, so the position is "
+                "NEW to the record rather than newly bought. A filer reorganising its "
+                "entities produces this across its whole book: Vanguard's did so into "
+                "2026-03-31 and accounts for 68.5% of every NEW dollar at that boundary."
+            )
     finally:
         con.close()
 

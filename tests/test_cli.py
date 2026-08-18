@@ -1070,3 +1070,40 @@ def test_holders_shows_the_quarter_over_quarter_classification(store: Path) -> N
     # Alpha holds it flat, Beta added to it: both must be visible as such.
     assert "HELD" in result.output
     assert "ADDED" in result.output
+
+
+def test_holders_distinguishes_a_new_filer_from_a_new_position(store: Path) -> None:
+    """NEW means two different things and they must not render alike.
+
+    A manager that bought, versus a manager that filed no book at all last
+    quarter so every line it reports is NEW by construction. Vanguard
+    reorganised its filing entities into 2026-03-31 and three new CIKs account
+    for 68.5% of every NEW dollar at that boundary without trading a share.
+    Unmarked, that reads as the largest buying in the file.
+    """
+    runner.invoke(app, ["deltas", "--period", str(PERIOD), "--db", str(store)])
+    con = connect(store)
+    try:
+        con.execute(
+            "UPDATE mart.position_delta SET classification = 'NEW', quality_flags = "
+            "['manager_absent_from_prev_period_book_is_new_to_the_record'] "
+            "WHERE cik = ? AND cusip = ?",
+            [BETA, STEADY],
+        )
+    finally:
+        con.close()
+
+    result = runner.invoke(app, ["holders", STEADY, "--period", str(PERIOD), "--db", str(store)])
+    assert result.exit_code == 0, result.output
+    assert "NEW*" in result.output
+    assert "filed no book at all last quarter" in result.output
+    assert "rather than newly bought" in result.output
+
+
+def test_holders_omits_the_footnote_when_nothing_is_starred(store: Path) -> None:
+    """An unconditional footnote is noise, and noise gets skimmed past."""
+    runner.invoke(app, ["deltas", "--period", str(PERIOD), "--db", str(store)])
+    result = runner.invoke(app, ["holders", STEADY, "--period", str(PERIOD), "--db", str(store)])
+
+    assert result.exit_code == 0, result.output
+    assert "filed no book at all" not in result.output
