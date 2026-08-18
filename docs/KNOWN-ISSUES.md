@@ -59,9 +59,39 @@ the cases. A SPAC completing its merger really is renamed, so "no issuer-name
 agreement" cannot be the discriminator.
 
 **Caveat on the module's own docstring:** it states this separation is
-*impossible*. The re-review disputes that as an overclaim — unexplored signals
-remain (security leg, holder-cohort size, issuer CIK linkage). Read it as "not
-found yet", not "proven impossible".
+*impossible*. That is an overclaim — the honest statement is "not found yet".
+
+*Two of the three named signals were tested 2026-08-18 against eight boundaries
+(431 successions). Both fail.*
+
+**Security leg / issue code — does not separate.** The CUSIP's issue characters
+are identical between a genuine case and a false one: SWIFTMERGE → ALEANNA is
+`11→11` and is real; NOVA VISION → FUTURE VISION II is `13→11` and is not. The
+genuine ACASTI (`86→10`) and PIERIS (`20→10`) land on common stock, but so would
+plenty of spurious pairs. No rule survives contact.
+
+**Holder-cohort size — separates here, at a ruinous price.** On this boundary it
+looks clean: the two false positives carry 9 and 10 switchers, the three genuine
+de-SPACs 11, 20 and 23. Raising `MIN_SWITCHERS` from 8 to 11 removes both.
+Measured across all eight boundaries it also removes **77 of 431 successions
+(17.9%) — and 73 of those 77 have effectively the same issuer name on both
+sides**: GALECTO → GALECTO, ORGENESIS → ORGENESIS, PURPLE BIOTECH → PURPLE
+BIOTECH. Those are companies reissuing their own identifier after a reverse
+split, which is the single most common real succession there is. The trade is
+roughly **36 genuine detections lost per false positive removed**. Not viable.
+
+The third signal, issuer CIK linkage, remains untested and is not testable from
+this data: a 13F never carries the CIK of the *issuer* of a held security, only
+of the filer. It needs a source this project does not have.
+
+**Neither false positive is currently produced**, which is worth knowing and not
+worth relying on. On the Layer 2 path SEELOS → QUALIGEN scores 0.6900 — above
+`MIN_CONFIDENCE` — and survives only because a competing candidate scores 0.6954
+and `AMBIGUITY_MARGIN` suppresses both. That is two wrong answers cancelling, not
+a correction: remove the competitor and the false positive is recorded. NOVA
+VISION → FUTURE VISION II scores 0.6251 and simply falls below the threshold.
+The scores differ from those tabled above (0.6686 / 0.6742) because those were
+measured on raw bulk holder counts, before §8.3 affiliate deduplication.
 
 ### RESOLVED (not a defect) · the carryover guard is a veto, not a penalty
 
