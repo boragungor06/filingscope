@@ -1133,3 +1133,39 @@ def test_the_real_lam_research_split_is_not_read_as_the_market_buying_ten_times(
     assert sum(1 for c in switched if c.share_delta == 0) == 122
     assert sum(c.to_shares - c.from_shares for c in switched) == 816_641_183
     assert sum(c.share_delta for c in switched) == 20_261_729
+
+
+def test_the_carryover_veto_rejects_a_promiscuous_new_identifier() -> None:
+    """A newly listed CUSIP pairs with almost any delisted one on overlap alone.
+
+    Measured across three real boundaries, the carryover veto fires on 16, 9 and
+    7 candidates and **none of the 32 has a matching issuer name** — they are
+    cross-pairings like GUESS INC -> ATAIBECKLEY INC, or LAM RESEARCH CORP ->
+    BLACKROCK INC at 808 switchers. The sharpest case is that last one: LAM
+    RESEARCH genuinely did reissue that quarter, and the guard still rejects
+    BLACKROCK as its successor.
+
+    A known-issues entry proposed softening this to a confidence penalty on the
+    theory that it caused false negatives. It does not; it prevents false
+    positives, and `AMBIGUITY_MARGIN` means one spurious candidate scoring near
+    a real one suppresses both. This pins the veto so that theory cannot be
+    acted on without the test failing first.
+    """
+    old, new = "398501114", "18452B118"
+    switchers = ciks(1, 90)
+    incumbents = ciks(500, 40)  # already hold `new`, on their own basis
+
+    before = cohort(Q3, old, switchers, name="DELISTED TARGET INC") + cohort(
+        Q3, new, incumbents, name="UNRELATED NEWCO INC"
+    )
+    # Switchers convert 2-for-1; the incumbents do not move at all, which is the
+    # signature of two different securities rather than one reissued.
+    after = cohort(Q4, new, switchers, name="UNRELATED NEWCO INC", shares=200) + cohort(
+        Q4, new, incumbents, name="UNRELATED NEWCO INC"
+    )
+
+    found = detect_successions(before, after)
+    assert not [s for s in found if s.old_cusip == old and s.new_cusip == new], (
+        "a cohort that did not convert with the switchers means these are two "
+        "securities, not one renamed"
+    )

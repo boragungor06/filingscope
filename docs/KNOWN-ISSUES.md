@@ -63,12 +63,37 @@ agreement" cannot be the discriminator.
 remain (security leg, holder-cohort size, issuer CIK linkage). Read it as "not
 found yet", not "proven impossible".
 
-### MEDIUM · the carryover guard is a veto, not a penalty
+### RESOLVED (not a defect) · the carryover guard is a veto, not a penalty
 
-The acquisition guard returns `None` rather than reducing confidence, and fires
-on the successor's pre-existing holders regardless of who they are. A genuine
-split whose successor already has a small unrelated holder base can be rejected
-outright. False negative, not a false positive.
+The concern was that returning `None` rather than reducing confidence would
+reject a genuine succession whose successor happens to carry a small unrelated
+holder base — "false negative, not a false positive".
+
+*Measured 2026-08-18 by instrumenting the veto across three boundaries.* It
+fires on 16, 9 and 7 candidates (against 45, 67 and 60 successions recorded),
+so it is not rare. But **0 of those 32 rejected pairs have matching issuer
+names**, and every one is a visibly spurious cross-pairing:
+
+```
+CIDARA THERAPEUTICS INC      -> QIAGEN NV                 108 switchers
+GUESS INC                    -> ATAIBECKLEY INC            53
+TREEHOUSE FOODS INC          -> ATAIBECKLEY INC            67
+CYBERARK SOFTWARE LTD        -> ASTRAZENECA PLC           395
+LAM RESEARCH CORP            -> BLACKROCK INC             808
+MASONITE INTL CORP           -> CELESTICA INC              91
+```
+
+`ATAIBECKLEY INC` appears eleven times paired with unrelated companies, and
+`CELESTICA INC` seven — a newly listed identifier will pair with almost any
+delisted one on holder overlap alone. The guard is what stops them, and the
+LAM RESEARCH line is the sharpest evidence: the module cites that security as a
+*genuine* reissue (116 carryover holders converting at 10.0), and the guard
+still correctly rejects BLACKROCK as its successor.
+
+Converting it to a penalty would admit all 32, and `AMBIGUITY_MARGIN` means a
+spurious candidate scoring near a real one suppresses both. The theoretical
+false negative does not occur in the data; the false positives it prevents do.
+Left exactly as it is, now with the measurement on record.
 
 ### LOW · known gaps, each documented in the module
 
