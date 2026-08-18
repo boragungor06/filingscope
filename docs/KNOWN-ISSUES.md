@@ -194,6 +194,22 @@ a false exit-plus-new pair, and 11 of 12 detected corporate actions changing
 2,365 classifications — the twelfth fell below the confidence floor and is named
 in the build report rather than silently dropped.
 
+**Roughly 2% of widely held CUSIPs have no ticker, permanently.** Symbols come
+from OpenFIGI's US composite (`sources/openfigi.py`), and some securities have no
+entry under it: Exxon (`30231G102`) and Honeywell (`438516106`) are both in the
+top 70 by holder count and neither resolves. Unfiltered they *do* return
+something — `EXMOC` on `CP` for Exxon, `HONEUR`/`HONGBP`/`HONGBX` for Honeywell —
+which is why there is no fallback. Those are real symbols on foreign venues and
+wrong answers here, and once written into a column called `ticker` nothing can
+distinguish them from right ones. A null is the correct output. Closing the gap
+needs a second reference source, not a looser filter.
+
+**A ticker is a display attribute, and a mutable one.** Symbols get reassigned
+between companies, so a stored ticker is only true as of when it was resolved.
+`ref.security_identifier` records `resolved_at` but nothing re-checks it, and a
+reassignment would go unnoticed until a re-run. This is the §8.5 problem in a
+different costume; it is tolerable only because nothing joins on the ticker.
+
 **Option value basis is often undetermined.** `normalize/options.py` recovers
 whether an option row's `value` is premium or notional by comparing it against the
 same filing's equity row for that CUSIP. A manager holding options on names it
