@@ -128,6 +128,10 @@
   .cls { color:var(--muted); font-size:11.5px; }
   .leg { font-family:var(--data); font-size:10px; padding:1px 5px; border-radius:2px;
     border:1px solid var(--amber); color:var(--amber); margin-left:6px; }
+  /* Absent when unresolved rather than filled from a foreign listing: an
+     unfiltered OpenFIGI query calls Exxon EXMOC. See sources/openfigi.py. */
+  .tk { font-family:var(--data); font-size:11px; font-weight:600; color:var(--accent);
+    margin-right:7px; letter-spacing:.02em; }
   .dash { color:var(--muted); }
   .bar { height:3px; background:var(--accent); border-radius:2px; margin-top:3px; opacity:.5; }
   .chg-up { color:var(--up); } .chg-dn { color:var(--down); } .chg-flat { color:var(--muted); }
@@ -456,7 +460,7 @@ function holdingsTable(m) {
       </tr></thead>
       <tbody>${rows.map(h => `
         <tr>
-          <td><span class="sec">${h.name || "—"}</span>${h.leg !== "EQUITY" ? `<span class="leg">${h.leg}</span>` : ""}
+          <td>${h.tk ? `<span class="tk">${h.tk}</span>` : ""}<span class="sec">${h.name || "—"}</span>${h.leg !== "EQUITY" ? `<span class="leg">${h.leg}</span>` : ""}
               ${h.leg !== "EQUITY" && h.basis ? `<span class="tag" title="${BASIS_HELP[h.basis] || ""}">${h.basis}</span>` : ""}
               <div class="cls">${h.cls || ""}</div></td>
           <td class="r">${h.w === null ? `<span class="dash" title="An option's value is inconsistently premium or notional, so it has no comparable weight">n/a</span>`
@@ -482,7 +486,7 @@ function changesTable(m) {
       </tr></thead>
       <tbody>${rows.map(r => `
         <tr>
-          <td><span class="sec">${r.name || "—"}</span>${r.leg !== "EQUITY" ? `<span class="leg">${r.leg}</span>` : ""}
+          <td>${r.tk ? `<span class="tk">${r.tk}</span>` : ""}<span class="sec">${r.name || "—"}</span>${r.leg !== "EQUITY" ? `<span class="leg">${r.leg}</span>` : ""}
               ${r.split ? `<span class="tag" title="Reading the filed share counts would have given a different answer">split-adj</span>` : ""}
               ${r.idch ? `<span class="tag" title="Was CUSIP ${r.prevCusip} in the earlier filing">renamed</span>` : ""}</td>
           <td><span class="cls-${r.cls}" style="font-size:12px;font-weight:600">${r.cls}</span></td>

@@ -97,10 +97,12 @@ MANAGER_SQL = """
 """
 
 HOLDINGS_SQL = """
-    SELECT display_name, title_of_class, leg, weight, value_usd, shares,
-           implied_price, option_value_basis
-    FROM norm.position WHERE cik = ? AND period = ?
-    ORDER BY value_usd DESC LIMIT 20
+    SELECT p.display_name, p.title_of_class, p.leg, p.weight, p.value_usd, p.shares,
+           p.implied_price, p.option_value_basis, i.ticker
+    FROM norm.position p
+    LEFT JOIN ref.security_identifier i USING (cusip)
+    WHERE p.cik = ? AND p.period = ?
+    ORDER BY p.value_usd DESC LIMIT 20
 """
 
 BASIS_SQL = """
@@ -113,8 +115,10 @@ CHANGES_SQL = f"""
     SELECT d.display_name, d.leg, d.classification, d.share_delta, d.share_delta_pct,
            ({POSITION_CHANGE}) AS position_change,
            ({VALUE_CHANGE}) - coalesce(({POSITION_CHANGE}), 0) AS price_change,
-           d.weight_delta, d.is_split_corrupted, d.is_identity_change, d.prev_cusip
+           d.weight_delta, d.is_split_corrupted, d.is_identity_change, d.prev_cusip,
+           i.ticker
     FROM mart.position_delta d
+    LEFT JOIN ref.security_identifier i USING (cusip)
     WHERE d.cik = ? AND d.period = ?
     ORDER BY abs(coalesce(({POSITION_CHANGE}), 0)) DESC, d.cusip LIMIT 14
 """
@@ -206,6 +210,8 @@ def main() -> None:
                 "sh": int(h[5] or 0),
                 "px": _num(h[6]),
                 "basis": h[7],
+                # Null rather than a fallback symbol: see sources/openfigi.py.
+                "tk": h[8],
             }
             for h in con.execute(HOLDINGS_SQL, [cik, PERIOD]).fetchall()
         ]
@@ -222,6 +228,7 @@ def main() -> None:
                 "split": bool(x[8]),
                 "idch": bool(x[9]),
                 "prevCusip": x[10],
+                "tk": x[11],
             }
             for x in con.execute(CHANGES_SQL, [cik, PERIOD]).fetchall()
         ]
