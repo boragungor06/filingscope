@@ -90,6 +90,22 @@ def search_managers(query: str, period: str | None = None, limit: int = 20) -> s
     return "\n".join(lines)
 
 
+def _ticker_join(con: duckdb.DuckDBPyConnection, alias: str = "t") -> str:
+    """LEFT JOIN onto `ref.security_identifier`, or a NULL stand-in when absent.
+
+    Ticker resolution is opt-in, so the table may not exist. An agent asking
+    about a manager should not get a tool error because symbols were never
+    resolved; it gets the same answer with no symbols in it.
+    """
+    exists = con.execute(
+        "SELECT count(*) FROM duckdb_tables() "
+        "WHERE schema_name = 'ref' AND table_name = 'security_identifier'"
+    ).fetchone()[0]
+    if exists:
+        return f"LEFT JOIN ref.security_identifier {alias} USING (cusip)"
+    return f"LEFT JOIN (SELECT NULL AS cusip, NULL AS ticker) {alias} USING (cusip)"
+
+
 def get_manager(cik: str, period: str | None = None, top: int = 20) -> str:
     """A manager's reported book for one quarter."""
     con = _reader()
@@ -106,8 +122,10 @@ def get_manager(cik: str, period: str | None = None, top: int = 20) -> str:
         if profile is None:
             return f"No 13F for CIK {padded} at {chosen}."
         rows = con.execute(
-            "SELECT display_name, leg, weight, value_usd, shares, option_value_basis "
-            "FROM norm.position WHERE cik = ? AND period = ? ORDER BY value_usd DESC LIMIT ?",
+            "SELECT p.display_name, p.leg, p.weight, p.value_usd, p.shares, "
+            "p.option_value_basis, t.ticker "
+            f"FROM norm.position p {_ticker_join(con)} "
+            "WHERE p.cik = ? AND p.period = ? ORDER BY p.value_usd DESC LIMIT ?",
             [padded, chosen, top],
         ).fetchall()
     finally:
@@ -133,10 +151,13 @@ def get_manager(cik: str, period: str | None = None, top: int = 20) -> str:
     if lo is not None:
         out.append(f"Disclosed {lo}-{hi} days after the quarter it describes.")
     out += ["", f"Top {len(rows)} by value:"]
-    for display, leg, weight, value, shares, basis in rows:
+    for display, leg, weight, value, shares, basis, ticker in rows:
         tag = "" if leg == "EQUITY" else f" [{leg}, value basis: {basis or 'unknown'}]"
         w = f"{weight:.2%}" if weight is not None else "n/a"
-        out.append(f"  {display or '?'}{tag} — {w}, {_usd(value)}, {shares or 0:,} shares")
+        # No symbol at all rather than a guessed one: an agent will happily use
+        # whatever is in a field called ticker.
+        sym = f" ({ticker})" if ticker else ""
+        out.append(f"  {display or '?'}{sym}{tag} — {w}, {_usd(value)}, {shares or 0:,} shares")
     out += ["", SCOPE_NOTE]
     return "\n".join(out)
 
