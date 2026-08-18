@@ -1024,6 +1024,10 @@ class SpanFactor:
     covered: bool
     gaps: tuple[tuple[date, date], ...] = ()
     overlapping: tuple[CorporateAction, ...] = ()
+    #: Boundaries inside this span where a detected action exists in the store
+    #: but was filtered out by the caller's `min_confidence`. Distinct from a
+    #: gap: the boundary *was* scanned and something *was* found.
+    suppressed: tuple[tuple[date, date], ...] = ()
 
     @property
     def factor(self) -> float:
@@ -1031,8 +1035,18 @@ class SpanFactor:
 
     @property
     def verified(self) -> bool:
-        """Every boundary in the span was scanned and no action was ambiguous."""
-        return self.covered and not self.overlapping
+        """Every boundary was scanned, nothing was ambiguous, nothing withheld.
+
+        `suppressed` is part of this and was the bug it was added for.
+        `load_calendar(min_confidence=0.9)` against a store holding a detected
+        10-for-1 at 0.85 dropped the action but kept the boundary in `scanned`,
+        so the span came back ratio 1.0, covered, verified -- "scanned, and no
+        action here" -- when the truth was "an action was found and you asked me
+        not to show it". A caller cannot distinguish those from the ratio, which
+        is the exact "absence you cannot interpret" `covered` exists to prevent,
+        reintroduced one level up.
+        """
+        return self.covered and not self.overlapping and not self.suppressed
 
 
 @dataclass(frozen=True, slots=True)
@@ -1059,6 +1073,10 @@ class SplitCalendar:
 
     actions: tuple[CorporateAction, ...] = ()
     boundaries: tuple[tuple[date, date], ...] = ()
+    #: (cusip, period_before, period_after) for detected actions withheld by a
+    #: confidence filter at load time. Keyed by CUSIP because suppressing an
+    #: action for one security says nothing about any other.
+    suppressed: tuple[tuple[str, date, date], ...] = ()
     _index: dict[str, tuple[CorporateAction, ...]] = dataclass_field(
         default_factory=dict, compare=False, repr=False
     )
@@ -1109,12 +1127,19 @@ class SplitCalendar:
         for a in chain:
             total *= a.ratio
         gaps = self._coverage_gaps(period_before, period_after)
+        key = cusip.strip().upper()
+        withheld = tuple(
+            (b, a)
+            for c, b, a in self.suppressed
+            if c == key and b >= period_before and a <= period_after
+        )
         return SpanFactor(
             ratio=total,
             actions=tuple(chain),
             covered=not gaps,
             gaps=gaps,
             overlapping=tuple(overlapping),
+            suppressed=withheld,
         )
 
     def _coverage_gaps(
@@ -1467,6 +1492,32 @@ def load_calendar(
         params.append(period_after)
     sql.append("ORDER BY period_after, cusip")
     rows = con.execute("\n".join(sql), params).fetchall()
+
+    # What the filter hid. Without this the boundary stays in `scanned` while
+    # its action vanishes, and the span reports "scanned, no action" for a
+    # boundary where an action was in fact found.
+    suppressed: tuple[tuple[str, date, date], ...] = ()
+    if min_confidence > 0:
+        hidden = list(sql)
+        hidden[0] = "SELECT cusip, period_before, period_after"
+        hidden[1:-1] = []
+        hidden.insert(
+            1,
+            "FROM ref.corporate_action "
+            "WHERE confidence < ? AND action_type IN ('SPLIT', 'REVERSE_SPLIT')",
+        )
+        hidden_params: list[object] = [min_confidence]
+        if cusip:
+            hidden.append("AND cusip = ?")
+            hidden_params.append(cusip.strip().upper())
+        if period_after:
+            hidden.append("AND period_after = ?")
+            hidden_params.append(period_after)
+        suppressed = tuple(
+            (str(r[0]), r[1], r[2])
+            for r in con.execute("\n".join(hidden), hidden_params).fetchall()
+        )
+
     scanned: tuple[tuple[date, date], ...] = ()
     if _table_exists(con, "corporate_action_scan"):
         scanned = tuple(
@@ -1476,7 +1527,7 @@ def load_calendar(
                 "ORDER BY period_before, period_after"
             ).fetchall()
         )
-    return SplitCalendar(tuple(_row_to_action(r) for r in rows), scanned)
+    return SplitCalendar(tuple(_row_to_action(r) for r in rows), scanned, suppressed)
 
 
 def _row_to_action(row: Sequence[object]) -> CorporateAction:

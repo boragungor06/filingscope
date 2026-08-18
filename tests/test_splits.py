@@ -15,8 +15,10 @@ from fractions import Fraction
 from functools import lru_cache
 from pathlib import Path
 
+import duckdb
 import pytest
 
+from filingscope.normalize import splits
 from filingscope.normalize.splits import (
     ADDED,
     EXITED,
@@ -1467,3 +1469,63 @@ def test_a_five_percent_move_is_declined_rather_than_guessed() -> None:
     action = _infer(_rebased(1.05))
     assert action.action_type == NO_ACTION
     assert action.method == "no-simple-factor"
+
+
+def _store_with_action(confidence: float) -> duckdb.DuckDBPyConnection:
+    con = duckdb.connect(":memory:")
+    splits.ensure_tables(con)
+    con.execute(
+        "INSERT INTO ref.corporate_action (cusip, period_before, period_after, action_type, "
+        "factor_num, factor_den, factor, confidence, method, holders, priced_holders, "
+        "supporting_holders, support_share, unchanged_share, exact_multiple_share, "
+        "old_basis_share) VALUES "
+        "('ZZZ111111', DATE '2026-03-31', DATE '2026-06-30', 'SPLIT', 10, 1, 10.0, ?, "
+        "'consensus', 40, 30, 34, 0.85, 0.0, 0.9, 0.05)",
+        [confidence],
+    )
+    con.execute(
+        "INSERT INTO ref.corporate_action_scan (period_before, period_after) "
+        "VALUES (DATE '2026-03-31', DATE '2026-06-30')"
+    )
+    return con
+
+
+def test_a_confidence_filter_does_not_make_a_span_look_action_free() -> None:
+    """Filtering an action out must not read as "scanned, and nothing here".
+
+    `covered` exists so that "nobody looked" cannot masquerade as "no split".
+    A confidence filter reintroduced exactly that failure one level up: the
+    boundary stayed in the scan list while its action was dropped, so the span
+    came back ratio 1.0, covered, verified. The caller cannot tell that from a
+    genuinely uneventful quarter, and a year-over-year delta built on it is
+    silently wrong by a factor of ten.
+    """
+    con = _store_with_action(0.85)
+    before, after = date(2026, 3, 31), date(2026, 6, 30)
+
+    shown = splits.load_calendar(con, min_confidence=0.0).span("ZZZ111111", before, after)
+    assert shown.ratio == Fraction(10, 1)
+    assert shown.verified
+
+    hidden = splits.load_calendar(con, min_confidence=0.9).span("ZZZ111111", before, after)
+    assert hidden.ratio == Fraction(1, 1), "the action is withheld, so the ratio is neutral"
+    assert hidden.covered, "the boundary really was scanned — this is not a gap"
+    assert hidden.suppressed == ((before, after),)
+    assert not hidden.verified, "withheld is not the same claim as absent"
+
+
+def test_suppression_is_scoped_to_the_security_it_happened_to() -> None:
+    """Withholding one security's action says nothing about any other."""
+    con = _store_with_action(0.85)
+    cal = splits.load_calendar(con, min_confidence=0.9)
+    other = cal.span("AAA000000", date(2026, 3, 31), date(2026, 6, 30))
+    assert other.suppressed == ()
+    assert other.verified
+
+
+def test_nothing_is_suppressed_when_no_filter_is_applied() -> None:
+    """The default path must not pay for a feature it does not use."""
+    con = _store_with_action(0.95)
+    cal = splits.load_calendar(con)
+    assert cal.suppressed == ()
+    assert cal.span("ZZZ111111", date(2026, 3, 31), date(2026, 6, 30)).verified
