@@ -26,6 +26,7 @@ from filingscope.sources.openfigi import (
     MAX_RETRIES,
     OpenFigiClient,
     OpenFigiError,
+    id_type_for,
 )
 
 
@@ -49,6 +50,15 @@ def _miss() -> dict[str, object]:
 
 
 def _settings(tmp_path: Path, **kw: object) -> Settings:
+    """Hermetic settings: never inherit the developer's `.env`.
+
+    `Settings()` reads `.env`, so once a real OPENFIGI key was configured
+    locally these tests silently switched to the keyed code path -- 100-job
+    batches instead of 10 -- and the anonymous-ceiling assertions failed on a
+    machine that had a key and passed on one that did not. Default the key off
+    explicitly; a test that wants the keyed path asks for it.
+    """
+    kw.setdefault("openfigi_api_key", None)
     return Settings(
         sec_user_agent="filingscope test test@example.com", data_dir=str(tmp_path), **kw
     )
@@ -246,3 +256,34 @@ def test_resolve_checkpoints_so_an_interrupted_run_is_not_lost(
 
     kept = store.execute("SELECT count(*) FROM ref.security_identifier").fetchone()[0]
     assert kept == JOBS_PER_REQUEST_ANON
+
+
+def test_foreign_domiciled_identifiers_are_queried_as_cins(tmp_path: Path) -> None:
+    """A leading letter means CINS, and OpenFIGI indexes those separately.
+
+    Asking `ID_CUSIP` for `G1151C101` returns nothing at all -- not a wrong
+    answer, an empty one -- so the miss looks exactly like a genuinely
+    unlistable security. That silently lost 2,961 identifiers on a real run,
+    including Accenture, Chubb, ASML, Eaton, Medtronic, Linde and Seagate.
+    """
+    transport, seen = _transport(httpx.Response(200, json=[_hit("A", "AAPL"), _hit("B", "ACN")]))
+    with OpenFigiClient(_settings(tmp_path), transport=transport) as client:
+        list(client.resolve(["037833100", "G1151C101"]))
+
+    body = json.loads(seen[0].content)
+    assert [j["idType"] for j in body] == ["ID_CUSIP", "ID_CINS"]
+    assert all(j["exchCode"] == "US" for j in body)
+
+
+@pytest.mark.parametrize(
+    ("cusip", "expected"),
+    [
+        ("037833100", "ID_CUSIP"),  # Apple, domestic
+        ("30231G102", "ID_CUSIP"),  # Exxon: letters later in the string do not count
+        ("G1151C101", "ID_CINS"),  # Accenture, Ireland
+        ("H1467J104", "ID_CINS"),  # Chubb, Switzerland
+        ("N07059210", "ID_CINS"),  # ASML, Netherlands
+    ],
+)
+def test_id_type_is_decided_by_the_leading_character(cusip: str, expected: str) -> None:
+    assert id_type_for(cusip) == expected

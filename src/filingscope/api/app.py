@@ -287,7 +287,7 @@ def create_app(store: Path | None = None) -> FastAPI:
             "p.shares, p.value_usd, p.weight, p.implied_price, p.option_value_basis, "
             "p.row_count, p.quality_flags, t.ticker "
             f"FROM norm.position p {_ticker_join(con)} "
-            f"WHERE p.cik = ? AND p.period = ? {leg.replace("leg =", "p.leg =")} "
+            f"WHERE p.cik = ? AND p.period = ? {leg.replace('leg =', 'p.leg =')} "
             "ORDER BY p.value_usd DESC LIMIT ?",
             [padded, chosen, limit],
         )

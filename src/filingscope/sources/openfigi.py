@@ -77,6 +77,25 @@ _MAX_BACKOFF_SECONDS = 120.0
 _US_COMPOSITE = "US"
 
 
+def id_type_for(cusip: str) -> str:
+    """`ID_CINS` for a foreign-domiciled identifier, `ID_CUSIP` otherwise.
+
+    13Fs are full of CINS numbers -- the international sibling of CUSIP, where a
+    leading *letter* encodes the domicile -- because plenty of the largest US-
+    listed companies are incorporated abroad: Accenture (`G1151C101`, Ireland),
+    Chubb (`H1467J104`, Switzerland), ASML (`N07059210`, Netherlands), Eaton,
+    Medtronic, Linde, Trane, Johnson Controls, Seagate.
+
+    OpenFIGI indexes those under `ID_CINS` and returns nothing at all for them
+    under `ID_CUSIP`. Querying everything as `ID_CUSIP` silently loses the lot:
+    of 27,735 identifiers, every one of the 2,961 letter-first misses resolves
+    once asked the right way, and not a single letter-first identifier had
+    resolved as `ID_CUSIP`. A domestic CUSIP's issuer number is numeric, so the
+    leading character separates the two cleanly.
+    """
+    return "ID_CINS" if cusip[:1].isalpha() else "ID_CUSIP"
+
+
 class OpenFigiError(RuntimeError):
     """A mapping request failed in a way the caller should see."""
 
@@ -156,7 +175,7 @@ class OpenFigiClient:
         return min(_MAX_BACKOFF_SECONDS, _DEFAULT_BACKOFF_SECONDS * (2**attempt))
 
     def _post(self, batch: Sequence[str]) -> list[dict[str, object]]:
-        body = [{"idType": "ID_CUSIP", "idValue": c, "exchCode": _US_COMPOSITE} for c in batch]
+        body = [{"idType": id_type_for(c), "idValue": c, "exchCode": _US_COMPOSITE} for c in batch]
         payload = json.dumps(body)
         for attempt in range(MAX_RETRIES):
             self._limiter.acquire()
