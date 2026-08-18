@@ -53,9 +53,8 @@ class Settings(BaseSettings):
     dist_dir: Path = Field(default=Path("dist"))
 
     # --- Reference data ---------------------------------------------------
-    # Reserved. Nothing reads this yet: there is no CUSIP->ticker resolution in
-    # the engine. Kept so the setting name is stable for whoever adds it, but a
-    # value here has no effect today. See .env.example.
+    # Read by `sources/openfigi.py`. Optional: without a key the mapping endpoint
+    # allows 10 CUSIPs per request instead of 100, and a lower request rate.
     openfigi_api_key: str | None = None
 
     # --- Derivation tunables ---------------------------------------------

@@ -119,6 +119,23 @@ def _has(con: duckdb.DuckDBPyConnection, schema: str, name: str) -> bool:
     return bool(row and row[0])
 
 
+def _ticker_join(con: duckdb.DuckDBPyConnection, alias: str = "t") -> str:
+    """LEFT JOIN onto `ref.security_identifier`, or a NULL stand-in.
+
+    Ticker resolution is opt-in, so the table may be absent. The stand-in keeps
+    the response schema constant: `ticker` is always present, and null means
+    "not resolved" rather than the field having vanished. A client cannot be
+    asked to branch on which endpoints happen to have been populated.
+    """
+    exists = con.execute(
+        "SELECT count(*) FROM duckdb_tables() "
+        "WHERE schema_name = 'ref' AND table_name = 'security_identifier'"
+    ).fetchone()[0]
+    if exists:
+        return f"LEFT JOIN ref.security_identifier {alias} USING (cusip)"
+    return f"LEFT JOIN (SELECT NULL AS cusip, NULL AS ticker) {alias} USING (cusip)"
+
+
 def reader(request: Request) -> Iterator[duckdb.DuckDBPyConnection]:
     """One read-only connection per request, from the store on app state.
 
@@ -266,10 +283,12 @@ def create_app(store: Path | None = None) -> FastAPI:
         leg = "" if include_options else "AND leg = 'EQUITY'"
         rows = _rows(
             con,
-            "SELECT cusip, leg, issuer_cusip6, display_name, title_of_class, shares, "
-            "value_usd, weight, implied_price, option_value_basis, row_count, quality_flags "
-            f"FROM norm.position WHERE cik = ? AND period = ? {leg} "
-            "ORDER BY value_usd DESC LIMIT ?",
+            "SELECT p.cusip, p.leg, p.issuer_cusip6, p.display_name, p.title_of_class, "
+            "p.shares, p.value_usd, p.weight, p.implied_price, p.option_value_basis, "
+            "p.row_count, p.quality_flags, t.ticker "
+            f"FROM norm.position p {_ticker_join(con)} "
+            f"WHERE p.cik = ? AND p.period = ? {leg.replace("leg =", "p.leg =")} "
+            "ORDER BY p.value_usd DESC LIMIT ?",
             [padded, chosen, limit],
         )
         total = con.execute(
@@ -311,8 +330,9 @@ def create_app(store: Path | None = None) -> FastAPI:
             f"({_POSITION_CHANGE}) AS position_change_usd, "
             f"({_VALUE_CHANGE}) - coalesce(({_POSITION_CHANGE}), 0) AS price_change_usd, "
             "p.weight_delta, p.is_split_corrupted, p.is_identity_change, p.prev_cusip, "
-            "p.split_factor, p.quality_flags "
-            f"FROM mart.position_delta p WHERE p.cik = ? AND p.period = ? {leg} "
+            "p.split_factor, p.quality_flags, t.ticker "
+            f"FROM mart.position_delta p {_ticker_join(con)} "
+            f"WHERE p.cik = ? AND p.period = ? {leg} "
             f"ORDER BY abs(coalesce(({_POSITION_CHANGE}), 0)) DESC, p.cusip LIMIT ?",
             [padded, chosen, limit],
         )

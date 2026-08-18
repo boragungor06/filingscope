@@ -53,11 +53,14 @@ TABLES = {
     "position_delta": "mart.position_delta",
     "manager_change": "mart.manager_change",
     "crowding": "mart.crowding",
+    "security_identifier": "ref.security_identifier",
 }
 
-#: Tables partitioned by period on export. `norm.security` is a single master
-#: spanning every period, so it is written whole.
-PERIOD_SCOPED = frozenset(TABLES) - {"security"}
+#: Tables partitioned by period on export. `norm.security` and
+#: `ref.security_identifier` are single masters spanning every period, so both
+#: are written whole. `_exists` already skips a table that was never built, so
+#: a store where ticker resolution never ran simply omits the file.
+PERIOD_SCOPED = frozenset(TABLES) - {"security", "security_identifier"}
 
 
 @dataclass
@@ -126,6 +129,22 @@ def export_parquet(
     return report
 
 
+def _ticker_join(con: duckdb.DuckDBPyConnection) -> str:
+    """LEFT JOIN onto the identifier table, or a NULL stand-in when absent.
+
+    Ticker resolution is opt-in, so the table may not exist. Standing in a NULL
+    keeps the payload shape identical either way: consumers always see a
+    `ticker` key, and its being null means "not resolved", never "no such field".
+    """
+    exists = con.execute(
+        "SELECT count(*) FROM duckdb_tables() "
+        "WHERE schema_name = 'ref' AND table_name = 'security_identifier'"
+    ).fetchone()[0]
+    if exists:
+        return "LEFT JOIN ref.security_identifier i USING (cusip)"
+    return "LEFT JOIN (SELECT NULL AS cusip, NULL AS ticker) i USING (cusip)"
+
+
 def _rows(con: duckdb.DuckDBPyConnection, sql: str, params: list) -> list[dict]:
     cur = con.execute(sql, params)
     names = [d[0] for d in cur.description]
@@ -190,16 +209,20 @@ def export_json(
             "positions": _jsonable(
                 _rows(
                     con,
-                    "SELECT * FROM norm.position WHERE cik = ? AND period = ? "
-                    "ORDER BY value_usd DESC LIMIT ?",
+                    "SELECT p.*, i.ticker FROM norm.position p "
+                    f"{_ticker_join(con)} "
+                    "WHERE p.cik = ? AND p.period = ? "
+                    "ORDER BY p.value_usd DESC LIMIT ?",
                     [cik, period, rows_per_manager],
                 )
             ),
             "changes": _jsonable(
                 _rows(
                     con,
-                    "SELECT * FROM mart.position_delta WHERE cik = ? AND period = ? "
-                    "ORDER BY abs(coalesce(value_delta_usd, 0)) DESC LIMIT ?",
+                    "SELECT d.*, i.ticker FROM mart.position_delta d "
+                    f"{_ticker_join(con)} "
+                    "WHERE d.cik = ? AND d.period = ? "
+                    "ORDER BY abs(coalesce(d.value_delta_usd, 0)) DESC LIMIT ?",
                     [cik, period, rows_per_manager],
                 )
             )

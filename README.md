@@ -76,6 +76,21 @@ uv run filingscope changes 1067983                 # how it differs from last qu
 uv run filingscope screen most-increased           # what more managers reported
 ```
 
+A 13F names securities by CUSIP and nothing else, so symbols have to be resolved
+before anything can be looked up the way a person would ask for it:
+
+```bash
+uv run filingscope tickers                         # CUSIP -> ticker, resumable
+uv run filingscope holders AAPL                    # who reported holding it
+uv run filingscope holders 037833100               # CUSIP always works
+```
+
+Unresolved securities stay blank rather than being filled from a foreign
+listing. Asked without that filter, OpenFIGI answers "what ticker is Exxon" with
+`EXMOC` and "what ticker is Honeywell" with `HONEUR` — real symbols on some
+venue, wrong answers here, and indistinguishable from right ones once stored.
+See `sources/openfigi.py`.
+
 ## Look at it in a browser
 
 `docs/console.html` is a single self-contained page — data inlined, no backend,

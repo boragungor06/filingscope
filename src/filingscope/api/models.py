@@ -84,6 +84,7 @@ class Manager(_Base):
 
 class Position(_Base):
     cusip: str
+    ticker: str | None = None
     leg: str = Field(description="EQUITY, PUT or CALL. Option legs never enter a weight.")
     issuer_cusip6: str | None = None
     display_name: str | None = None
@@ -108,6 +109,7 @@ class Position(_Base):
 
 class PositionChange(_Base):
     cusip: str
+    ticker: str | None = None
     leg: str
     display_name: str | None = None
     classification: str = Field(description="NEW | ADDED | HELD | TRIMMED | EXITED")

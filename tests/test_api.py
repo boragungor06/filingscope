@@ -194,3 +194,31 @@ def test_the_schema_is_declared_well_enough_to_generate_a_client(
     change = schema["components"]["schemas"]["PositionChange"]["properties"]
     assert "position_change_usd" in change
     assert "price" in change["price_change_usd"]["description"].lower()
+
+
+def test_ticker_is_always_a_field_even_when_unresolved(client: TestClient) -> None:
+    """The response schema must not depend on whether `tickers` has been run.
+
+    A client cannot be asked to branch on which deployments happen to have
+    resolved symbols, so `ticker` is always present and null means "not
+    resolved" rather than "this build has no such field".
+    """
+    positions = client.get("/managers/0000000001").json()["positions"]
+    assert positions
+    assert all("ticker" in p for p in positions)
+    assert all(p["ticker"] is None for p in positions)
+
+
+def test_a_resolved_ticker_reaches_the_api(client: TestClient, store: Path) -> None:
+    con = connect(store)
+    try:
+        con.execute(
+            "INSERT INTO ref.security_identifier "
+            "(cusip, ticker, exch_code, name, security_type, figi, source, resolved) "
+            "VALUES ('037833100', 'AAPL', 'US', 'APPLE INC', 'Common Stock', 'BBG1', 'test', TRUE)"
+        )
+    finally:
+        con.close()
+
+    positions = client.get("/managers/0000000001").json()["positions"]
+    assert [p["ticker"] for p in positions] == ["AAPL"] * len(positions)
