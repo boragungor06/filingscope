@@ -36,10 +36,12 @@ from filingscope.config import get_settings
 from filingscope.derive import aggregates
 from filingscope.derive import deltas as delta_layer
 from filingscope.export import export_all
+from filingscope.normalize import tickers as ticker_layer
 from filingscope.normalize.pipeline import build as build_norm
 from filingscope.normalize.splits import default_hold_band_pct
 from filingscope.sources import bulk_13f
 from filingscope.sources.live_edgar import fetch_filing, iter_filings, pad_cik
+from filingscope.sources.openfigi import OpenFigiClient, OpenFigiError
 from filingscope.sources.sec_client import SecClient, SecClientError
 from filingscope.store.db import connect, rebuild_derived
 from filingscope.store.staging import stage_filing
@@ -104,6 +106,17 @@ _VALUE_CHANGE_SQL = aggregates._VALUE_CHANGE
 _POSITION_CHANGE_SQL = aggregates._POSITION_CHANGE_TMPL.format(p="d.")
 
 
+#: Shown under every holder list. A 13F holder count is not a holder count: it
+#: counts *filers of 13F*, which excludes anyone below the $100m threshold, any
+#: non-US manager, and every holder whose stake is not long US equity. Presenting
+#: it as "who owns this" is the single easiest way to mislead with this data.
+_HOLDER_CAVEAT = (
+    "Counts 13F filers only: managers over the $100m threshold reporting long US "
+    "equity. Not a register of ownership — no shorts, no non-US or sub-threshold "
+    "holders, and affiliate-covered filers are deduplicated (§8.3)."
+)
+
+
 def _parse_date(value: str) -> date:
     try:
         return datetime.strptime(value, "%Y-%m-%d").date()
@@ -130,6 +143,20 @@ def _has_table(con: duckdb.DuckDBPyConnection, schema: str, name: str) -> bool:
         [schema, name],
     ).fetchone()
     return bool(row and row[0])
+
+
+def _ticker_join(con: duckdb.DuckDBPyConnection, alias: str = "i") -> str:
+    """A LEFT JOIN onto `ref.security_identifier`, or a NULL stand-in for it.
+
+    Ticker resolution is an opt-in command, so any store predating it -- or one
+    where it was simply never run -- has no such table, and a bare LEFT JOIN
+    raises a CatalogException on a query that has nothing to do with tickers.
+    Standing in a NULL keeps the surrounding SQL identical and renders exactly
+    like a store whose lookups all missed.
+    """
+    if _has_table(con, "ref", "security_identifier"):
+        return f"LEFT JOIN ref.security_identifier {alias} USING (cusip)"
+    return f"LEFT JOIN (SELECT NULL AS cusip, NULL AS ticker) {alias} USING (cusip)"
 
 
 def _staleness(
@@ -406,6 +433,72 @@ def fetch(
 
 
 @app.command()
+def tickers(
+    limit: Annotated[
+        int | None, typer.Option(help="Stop after this many lookups. Default: all pending.")
+    ] = None,
+    period: Annotated[
+        str | None, typer.Option(help="Only securities held in this quarter, YYYY-MM-DD.")
+    ] = None,
+    retry_missing: Annotated[
+        bool, typer.Option(help="Also re-try CUSIPs previously recorded as unresolvable.")
+    ] = False,
+    db: Annotated[Path | None, typer.Option(help="DuckDB path.")] = None,
+) -> None:
+    """Resolve CUSIP -> ticker so securities can be searched by symbol.
+
+    A 13F names securities by CUSIP only, so nothing here can be looked up as
+    "AAPL" until this has run. Identifiers come from OpenFIGI; no holdings data
+    leaves or enters through it. See `sources/openfigi.py`.
+
+    Resumable and safe to interrupt -- results are checkpointed as they arrive,
+    and re-running continues rather than restarting. Without an API key OpenFIGI
+    allows 25 requests a minute at 10 CUSIPs each, so a full pass over a loaded
+    quarter takes upwards of an hour; work is ordered most-widely-held first so
+    stopping early still leaves the important names covered.
+    """
+    con = connect(_db(db))
+    try:
+        pending = ticker_layer.pending_cusips(
+            con, limit=limit, period=period, include_misses=retry_missing
+        )
+        if not pending:
+            typer.echo("nothing pending; every held CUSIP has a recorded lookup")
+            raise typer.Exit()
+
+        with OpenFigiClient() as client:
+            requests = -(-len(pending) // client.batch_size)  # ceil
+            minutes = requests / (client.requests_per_sec * 60)
+            typer.echo(
+                f"resolving {len(pending):,} CUSIP(s) at {client.batch_size}/request"
+                f"{'' if client.api_key else ' (no API key)'} — about {minutes:.0f} min"
+            )
+            try:
+
+                def progress(found_so_far: int, missed_so_far: int) -> None:
+                    done = found_so_far + missed_so_far
+                    typer.echo(f"  {done:>6,}/{len(pending):,}  {found_so_far:,} named")
+
+                found, missed = ticker_layer.resolve(con, client, pending, on_batch=progress)
+            except OpenFigiError as exc:
+                typer.echo(f"stopped: {exc}", err=True)
+                typer.echo("progress so far is saved; re-run to continue.", err=True)
+                raise typer.Exit(code=1) from exc
+
+        typer.echo(f"resolved {found:,}, no match {missed:,}")
+        cov = ticker_layer.coverage(con, period=period)
+        if cov["securities"]:
+            typer.echo(
+                f"coverage: {cov['with_ticker']:,}/{cov['securities']:,} securities "
+                f"({cov['with_ticker'] / cov['securities'] * 100:.1f}%), "
+                f"{cov['rows_with_ticker']:,}/{cov['position_rows']:,} position rows "
+                f"({cov['rows_with_ticker'] / cov['position_rows'] * 100:.1f}%)"
+            )
+    finally:
+        con.close()
+
+
+@app.command()
 def build(
     period: Annotated[
         list[str] | None,
@@ -675,21 +768,27 @@ def manager(
         typer.echo("")
 
         leg_filter = "" if options else "AND leg = 'EQUITY'"
-        typer.echo(f"{'security':40s} {'weight':>8s} {'value':>16s} {'shares':>14s}")
+        typer.echo(f"{'ticker':<7s} {'security':40s} {'weight':>8s} {'value':>16s} {'shares':>14s}")
         for pos in con.execute(
             f"""
-            SELECT display_name, title_of_class, weight, value_usd, shares, leg
-            FROM norm.position
-            WHERE cik = ? AND period = ? {leg_filter}
-            ORDER BY value_usd DESC LIMIT ?
+            SELECT p.display_name, p.title_of_class, p.weight, p.value_usd, p.shares, p.leg,
+                   i.ticker
+            FROM norm.position p
+            {_ticker_join(con)}
+            WHERE p.cik = ? AND p.period = ? {leg_filter}
+            ORDER BY p.value_usd DESC LIMIT ?
             """,
             [padded, found_period, top],
         ).fetchall():
+            # A blank ticker column is the honest rendering of an unresolved or
+            # unresolvable CUSIP. It is never filled from a foreign listing --
+            # see `sources/openfigi.py` for why that is worse than blank.
+            ticker = pos[6] or ""
             label = f"{pos[0] or '?'}"[:36]
             if pos[5] != "EQUITY":
                 label = f"{label} [{pos[5]}]"
             weight = f"{pos[2]:.2%}" if pos[2] is not None else "n/a"
-            typer.echo(f"{label:40s} {weight:>8s} ${pos[3]:>15,} {pos[4]:>14,}")
+            typer.echo(f"{ticker:<7s} {label:40s} {weight:>8s} ${pos[3]:>15,} {pos[4]:>14,}")
     finally:
         con.close()
 
@@ -738,6 +837,97 @@ def _deltas_available_line(con: duckdb.DuckDBPyConnection, cik: str, period: dat
 # ---------------------------------------------------------------------------
 # Layer 3
 # ---------------------------------------------------------------------------
+
+
+@app.command()
+def holders(
+    symbol: Annotated[str, typer.Argument(help="Ticker (AAPL) or 9-character CUSIP.")],
+    period: Annotated[str | None, typer.Option(help="Quarter end. Default: latest built.")] = None,
+    top: Annotated[int, typer.Option(help="Rows to show.")] = 25,
+    db: Annotated[Path | None, typer.Option(help="DuckDB path.")] = None,
+) -> None:
+    """Who reported holding a security, and how that changed.
+
+    Accepts a ticker only if `filingscope tickers` has resolved it; CUSIP always
+    works, because CUSIP is what a 13F actually contains. A ticker that resolves
+    to nothing is reported as unresolved rather than guessed at.
+    """
+    con = _open_reader(_db(db))
+    try:
+        raw = symbol.strip().upper()
+        # Ticker resolution is opt-in and may never have been run, so every path
+        # below has to work on a store where the table simply is not there.
+        has_tickers = _has_table(con, "ref", "security_identifier")
+        looks_like_cusip = len(raw) == 9 and not raw.isalpha()
+        if looks_like_cusip:
+            cusips = [raw]
+        else:
+            cusips = (
+                [
+                    r[0]
+                    for r in con.execute(
+                        "SELECT cusip FROM ref.security_identifier WHERE upper(ticker) = ?", [raw]
+                    ).fetchall()
+                ]
+                if has_tickers
+                else []
+            )
+            if not cusips:
+                typer.echo(f"no CUSIP is mapped to ticker {raw}.", err=True)
+                typer.echo(
+                    "Either `filingscope tickers` has not resolved it yet, or the security "
+                    "has no US composite listing in OpenFIGI. Searching by CUSIP always works.",
+                    err=True,
+                )
+                raise typer.Exit(code=1)
+
+        found_period = (
+            _parse_date(period)
+            if period
+            else _latest(con, "SELECT max(period) FROM norm.position", [])
+        )
+        if found_period is None:
+            typer.echo("no built period in this store; run `build` first.", err=True)
+            raise typer.Exit(code=1)
+
+        marks = ", ".join("?" for _ in cusips)
+        ticker_join = _ticker_join(con)
+        head = con.execute(
+            f"""SELECT any_value(p.display_name), any_value(i.ticker), count(*),
+                       sum(p.value_usd), sum(p.shares)
+                FROM norm.position p
+                {ticker_join}
+                WHERE p.cusip IN ({marks}) AND p.period = ? AND p.leg = 'EQUITY'""",
+            [*cusips, found_period],
+        ).fetchone()
+        if not head or not head[2]:
+            typer.echo(f"nothing held {raw} in {found_period}.")
+            raise typer.Exit()
+
+        typer.echo(f"\n{head[0]}  {('[' + head[1] + ']') if head[1] else ''}  {cusips[0]}")
+        typer.echo(f"quarter ending {found_period}")
+        typer.echo(
+            f"{head[2]:,} manager(s) reported it, ${int(head[3]):,} total, {int(head[4]):,} shares"
+        )
+        typer.echo(_HOLDER_CAVEAT)
+
+        typer.echo(f"\n{'manager':<44} {'shares':>16} {'value $':>18} {'change':>12}")
+        for row in con.execute(
+            f"""SELECT m.manager_name, p.shares, p.value_usd, d.classification, d.share_delta
+                FROM norm.position p
+                LEFT JOIN norm.manager_period m ON m.cik = p.cik AND m.period = p.period
+                LEFT JOIN mart.position_delta d
+                       ON d.cik = p.cik AND d.period = p.period
+                      AND d.cusip = p.cusip AND d.leg = p.leg
+                WHERE p.cusip IN ({marks}) AND p.period = ? AND p.leg = 'EQUITY'
+                ORDER BY p.value_usd DESC LIMIT ?""",
+            [*cusips, found_period, top],
+        ).fetchall():
+            name = (row[0] or "?")[:42]
+            change = row[3] or "-"
+            typer.echo(f"{name:<44} {row[1]:>16,} ${int(row[2]):>17,} {change:>12}")
+    finally:
+        con.close()
 
 
 @app.command()

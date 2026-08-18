@@ -54,6 +54,7 @@ import duckdb
 
 from filingscope.normalize.identifiers import create_succession_table
 from filingscope.normalize.splits import ADDED, EXITED, HELD, NEW, TRIMMED
+from filingscope.normalize.tickers import create_identifier_table
 
 EQUITY = "EQUITY"
 PUT = "PUT"
@@ -122,9 +123,15 @@ def ensure_tables(con: duckdb.DuckDBPyConnection) -> None:
     identifier apart from a real change of view, and a store where the §8.5 scan
     has never run would otherwise fail on a missing table rather than simply
     finding no renames.
+
+    `ref.security_identifier` likewise. Ticker resolution is a separate opt-in
+    command that may never have been run, but every display path left-joins it.
+    Creating it empty means those joins return NULL tickers instead of raising,
+    so a store without tickers renders exactly like one whose lookups all missed.
     """
     con.execute(_schema_sql())
     create_succession_table(con)
+    create_identifier_table(con)
 
 
 def _leg_clause(legs: Sequence[str]) -> str:

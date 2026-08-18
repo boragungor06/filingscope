@@ -30,6 +30,7 @@ from typer.testing import CliRunner
 from filingscope.cli import app
 from filingscope.derive import aggregates, deltas
 from filingscope.normalize import identifiers, splits
+from filingscope.normalize.tickers import create_identifier_table
 from filingscope.store.db import connect
 
 runner = CliRunner()
@@ -1017,3 +1018,55 @@ class _Result:
 
     def __str__(self) -> str:
         return "ok"
+
+
+def test_holders_finds_a_security_by_cusip(store: Path) -> None:
+    """CUSIP always works: it is the only identifier a 13F actually contains."""
+    result = runner.invoke(app, ["holders", STEADY, "--period", str(PERIOD), "--db", str(store)])
+
+    assert result.exit_code == 0, result.output
+    assert "STEADY UTILITIES" in result.output
+    assert "ALPHA CAPITAL LLC" in result.output
+    assert "BETA PARTNERS LP" in result.output
+    # A holder count is not an ownership register, and saying so is not optional.
+    assert "13F filers only" in result.output
+    assert "$100m threshold" in result.output
+
+
+def test_holders_resolves_a_ticker_once_one_is_known(store: Path) -> None:
+    con = connect(store)
+    try:
+        create_identifier_table(con)
+        con.execute(
+            "INSERT INTO ref.security_identifier "
+            "(cusip, ticker, exch_code, name, security_type, figi, source, resolved) "
+            "VALUES (?, 'STDY', 'US', 'STEADY UTILITIES', 'Common Stock', 'BBG1', 'test', TRUE)",
+            [STEADY],
+        )
+    finally:
+        con.close()
+
+    result = runner.invoke(app, ["holders", "stdy", "--period", str(PERIOD), "--db", str(store)])
+    assert result.exit_code == 0, result.output
+    assert "STEADY UTILITIES" in result.output
+    assert "[STDY]" in result.output
+
+
+def test_holders_refuses_an_unresolved_ticker_rather_than_guessing(store: Path) -> None:
+    """The failure has to name the cause, or it reads as "this stock is not held"."""
+    result = runner.invoke(app, ["holders", "AAPL", "--period", str(PERIOD), "--db", str(store)])
+
+    assert result.exit_code == 1
+    assert "no CUSIP is mapped to ticker AAPL" in result.output
+    assert "tickers" in result.output
+    assert "CUSIP always works" in result.output
+
+
+def test_holders_shows_the_quarter_over_quarter_classification(store: Path) -> None:
+    runner.invoke(app, ["deltas", "--period", str(PERIOD), "--db", str(store)])
+    result = runner.invoke(app, ["holders", STEADY, "--period", str(PERIOD), "--db", str(store)])
+
+    assert result.exit_code == 0, result.output
+    # Alpha holds it flat, Beta added to it: both must be visible as such.
+    assert "HELD" in result.output
+    assert "ADDED" in result.output
