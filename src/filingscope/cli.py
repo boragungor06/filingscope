@@ -35,6 +35,7 @@ import typer
 from filingscope.config import get_settings
 from filingscope.derive import aggregates
 from filingscope.derive import deltas as delta_layer
+from filingscope.export import export_all
 from filingscope.normalize.pipeline import build as build_norm
 from filingscope.normalize.splits import default_hold_band_pct
 from filingscope.sources import bulk_13f
@@ -364,6 +365,51 @@ def build(
         typer.echo(report.summary())
     finally:
         con.close()
+
+
+@app.command()
+def export(
+    out: Annotated[Path, typer.Option(help="Directory to write the snapshot into.")] = Path("dist"),
+    period: Annotated[
+        str | None,
+        typer.Option(help="Quarter end to export, YYYY-MM-DD. Default: the latest built."),
+    ] = None,
+    json_managers: Annotated[
+        int | None,
+        typer.Option(
+            help="How many managers get a JSON page payload, largest first. "
+            "0 writes none; omit for all."
+        ),
+    ] = None,
+    db: Annotated[Path | None, typer.Option(help="DuckDB path.")] = None,
+) -> None:
+    """Write the store out as Parquet tables and per-manager JSON.
+
+    This is the integration path that needs no server: a site reads these files
+    at build time. Parquet holds every row and is readable by DuckDB, pandas,
+    polars and any warehouse; the JSON files are page payloads, truncated to a
+    few hundred rows each with the full counts alongside.
+    """
+    con = _open_reader(_db(db))
+    try:
+        chosen = (
+            _parse_date(period)
+            if period
+            else _latest(con, "SELECT max(period) FROM norm.manager_period", [])
+        )
+        if chosen is None:
+            typer.echo("nothing built to export", err=True)
+            raise typer.Exit(1)
+        report = export_all(con, out, period=chosen, json_managers=json_managers)
+    finally:
+        con.close()
+
+    typer.echo(report.summary())
+    typer.echo(
+        "\nEvery JSON payload carries its own disclosure block: the coverage caveat, the\n"
+        "snapshot timing, and the option-value warning travel with the data rather than\n"
+        "living only in the docs. See docs/INTEGRATION.md."
+    )
 
 
 @app.command()
