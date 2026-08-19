@@ -35,6 +35,7 @@ import typer
 from filingscope.config import get_settings
 from filingscope.derive import aggregates
 from filingscope.derive import deltas as delta_layer
+from filingscope.derive.deltas import FIRST_FILING_FLAG
 from filingscope.export import export_all
 from filingscope.normalize import tickers as ticker_layer
 from filingscope.normalize.pipeline import build as build_norm
@@ -115,11 +116,6 @@ _HOLDER_CAVEAT = (
     "equity. Not a register of ownership — no shorts, no non-US or sub-threshold "
     "holders, and affiliate-covered filers are deduplicated (§8.3)."
 )
-
-
-#: Set by `derive/deltas.py` when a manager has no prior-period book at all, so
-#: every position it reports is NEW by construction rather than by trading.
-_FIRST_FILING_FLAG = "manager_absent_from_prev_period_book_is_new_to_the_record"
 
 
 def _parse_date(value: str) -> date:
@@ -457,10 +453,11 @@ def tickers(
     leaves or enters through it. See `sources/openfigi.py`.
 
     Resumable and safe to interrupt -- results are checkpointed as they arrive,
-    and re-running continues rather than restarting. Without an API key OpenFIGI
-    allows 25 requests a minute at 10 CUSIPs each, so a full pass over a loaded
-    quarter takes upwards of an hour; work is ordered most-widely-held first so
-    stopping early still leaves the important names covered.
+    and re-running continues rather than restarting. Anonymously this is paced at
+    10 CUSIPs per request and 20 requests a minute, so a full pass over a loaded
+    quarter runs about two hours; an API key takes the same work to roughly a
+    minute. Work is ordered most-widely-held first, so stopping early still
+    leaves the names anyone would search for covered.
     """
     con = connect(_db(db))
     try:
@@ -895,8 +892,23 @@ def holders(
             typer.echo("no built period in this store; run `build` first.", err=True)
             raise typer.Exit(code=1)
 
+        # Layer 3 is droppable (`rebuild_derived` drops mart.*), so the change
+        # column has to cope with it being absent. Every sibling command guards
+        # this; without it `holders` dies on a raw CatalogException instead of
+        # naming the command that fixes it.
+        has_deltas = _has_table(con, "mart", "position_delta")
+
         marks = ", ".join("?" for _ in cusips)
         ticker_join = _ticker_join(con)
+        delta_join = (
+            "LEFT JOIN mart.position_delta d "
+            "ON d.cik = p.cik AND d.period = p.period "
+            "AND d.cusip = p.cusip AND d.leg = p.leg"
+            if has_deltas
+            else "LEFT JOIN (SELECT NULL AS cik, NULL AS period, NULL AS cusip, "
+            "NULL AS leg, NULL AS classification, NULL AS share_delta, "
+            "NULL AS quality_flags) d ON FALSE"
+        )
         head = con.execute(
             f"""SELECT any_value(p.display_name), any_value(i.ticker), count(*),
                        sum(p.value_usd), sum(p.shares)
@@ -923,12 +935,10 @@ def holders(
                        coalesce(list_contains(d.quality_flags, ?), FALSE) AS filer_is_new
                 FROM norm.position p
                 LEFT JOIN norm.manager_period m ON m.cik = p.cik AND m.period = p.period
-                LEFT JOIN mart.position_delta d
-                       ON d.cik = p.cik AND d.period = p.period
-                      AND d.cusip = p.cusip AND d.leg = p.leg
+                {delta_join}
                 WHERE p.cusip IN ({marks}) AND p.period = ? AND p.leg = 'EQUITY'
                 ORDER BY p.value_usd DESC LIMIT ?""",
-            [_FIRST_FILING_FLAG, *cusips, found_period, top],
+            [FIRST_FILING_FLAG, *cusips, found_period, top],
         ).fetchall():
             name = (row[0] or "?")[:42]
             # NEW means two different things and they must not look alike: a

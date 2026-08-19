@@ -258,6 +258,12 @@ def boundary_resolver(
 #: lowest of 0.674. Applied, it restated CIK 0001848237's 9,314 shares as 10,478
 #: and called an unchanged position TRIMMED — a sale manufactured out of a
 #: verdict whose own evidence was split roughly four ways to twenty.
+#: Set when a manager has no prior-period book at all, so every position it
+#: reports is NEW by construction rather than by trading. Exported because the
+#: display layer must match it exactly: typed as a literal in two places, a
+#: rename silently stops `holders` marking these rows and the suite stays green.
+FIRST_FILING_FLAG = "manager_absent_from_prev_period_book_is_new_to_the_record"
+
 MIN_SPLIT_CONFIDENCE = 0.5
 
 
@@ -998,7 +1004,7 @@ def _manager_flags(
                 # summing across managers, which is not this layer's job.
                 flags.append("manager_covered_by_affiliate")
         if cik not in earlier:
-            flags.append("manager_absent_from_prev_period_book_is_new_to_the_record")
+            flags.append(FIRST_FILING_FLAG)
         out[cik] = tuple(flags)
     return out
 

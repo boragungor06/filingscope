@@ -1221,11 +1221,59 @@ def test_the_issuer_base_carries_a_rename_that_the_name_cannot() -> None:
 def test_a_de_spac_earns_no_issuer_bonus() -> None:
     """A blank-cheque company merging into a target genuinely changes issuer.
 
-    The bases differ, so the bonus must not apply -- otherwise it would be
-    rewarding exactly the pairing it is supposed to stay neutral about.
-    """
-    from filingscope.normalize.identifiers import BONUS_SAME_ISSUER
+    The bases differ, so the bonus must not apply. Scored twice over identical
+    cohorts -- once across an issuer boundary, once within one -- so the
+    difference isolates the bonus.
 
-    assert BONUS_SAME_ISSUER > 0
+    An earlier version asserted only that two string literals had different
+    six-character prefixes, which is true regardless of what `_score_pair` does
+    and would have survived changing the comparison to `old[:4]` or deleting
+    the guard outright.
+    """
+    switchers = ciks(1, 14)
     # SWIFTMERGE -> ALEANNA, a real de-SPAC from the 2024Q3->Q4 boundary.
-    assert "G63836111"[:6] != "01444V111"[:6]
+    spac_old, spac_new = "G63836111", "01444V111"
+    assert spac_old[:6] != spac_new[:6]
+
+    de_spac = detect_successions(
+        cohort(Q3, spac_old, switchers, name="SWIFTMERGE ACQUISITION CORP"),
+        cohort(Q4, spac_new, switchers, name="ALEANNA INC"),
+    )
+    # The same evidence, but within one issuer base.
+    reissue = detect_successions(
+        cohort(Q3, "01444V103", switchers, name="SWIFTMERGE ACQUISITION CORP"),
+        cohort(Q4, spac_new, switchers, name="ALEANNA INC"),
+    )
+    got = [s for s in de_spac if s.new_cusip == spac_new]
+    ref = [s for s in reissue if s.new_cusip == spac_new]
+    assert got and ref, "both shapes should score"
+    assert ref[0].confidence > got[0].confidence, "only the same-issuer pair may collect the bonus"
+
+
+def test_a_transcription_typo_does_not_collect_the_issuer_bonus() -> None:
+    """A mis-keyed check digit leaves characters 1-6 intact.
+
+    So `same_issuer` is True for essentially every typo pair, and if the bonus
+    is merely scaled by the bad-check-digit penalty the result is
+    `(base + 0.10) * 0.5 = base*0.5 + 0.05` -- a net *lift* on exactly the class
+    §8.7 exists to discount. The bonus is withdrawn before the penalty instead.
+    """
+    from filingscope.normalize.identifiers import BONUS_SAME_ISSUER, has_valid_check_digit
+
+    good, typo = "037833100", "037833108"
+    assert good[:6] == typo[:6], "a typo keeps the issuer base"
+    assert has_valid_check_digit(good) is True
+    assert has_valid_check_digit(typo) is False
+
+    switchers = ciks(1, 14)
+    before = cohort(Q3, good, switchers, name="APPLE INC")
+    after = cohort(Q4, typo, switchers, name="APPLE INC")
+    found = [s for s in detect_successions(before, after) if s.new_cusip == typo]
+    if found:
+        # If it still clears the gate, it must not have been *helped* there.
+        clean = cohort(Q4, "037833209", switchers, name="APPLE INC")
+        ref = [s for s in detect_successions(before, clean) if s.new_cusip == "037833209"]
+        assert found[0].confidence < ref[0].confidence, (
+            "a bad check digit must score below a clean one, not be lifted toward it"
+        )
+    assert BONUS_SAME_ISSUER > 0

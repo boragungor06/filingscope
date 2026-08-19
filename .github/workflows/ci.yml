@@ -23,6 +23,11 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           enable-cache: true
+          # Without this the matrix is decoration: uv resolves whatever Python
+          # satisfies requires-python on the runner, identically in both legs,
+          # and the 3.12 floor the matrix exists to guard goes untested at
+          # double the CI cost.
+          python-version: ${{ matrix.python-version }}
 
       - name: Install from the committed lockfile
         run: uv sync --frozen --extra mcp

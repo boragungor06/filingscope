@@ -678,6 +678,16 @@ def _score_pair(
     new_ok = has_valid_check_digit(new)
     check_digits_ok = None if old_ok is None or new_ok is None else (old_ok and new_ok)
     if check_digits_ok is not True:
+        # The same-issuer bonus is withdrawn first, not merely scaled. A CUSIP
+        # transcription slip is almost always in characters 7-9 -- the issue code
+        # or the check digit -- which leaves 1-6 untouched, so `same_issuer` is
+        # True for essentially every typo pair. Scaling the bonus along with the
+        # rest leaves `(base + 0.10) * 0.5 = base*0.5 + 0.05`, a net lift on
+        # precisely the class §8.7 exists to discount: a filer mis-keying
+        # 037833100 as 037833108 would score half a penalty step *closer* to
+        # being recorded as a corporate action.
+        if same_issuer:
+            confidence -= BONUS_SAME_ISSUER
         confidence *= BAD_CHECK_DIGIT_PENALTY
 
     one_for_one = share_ratio is not None and abs(share_ratio - 1.0) <= SHARE_RATIO_TOLERANCE

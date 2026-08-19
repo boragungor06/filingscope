@@ -161,7 +161,9 @@ def test_persistent_throttling_eventually_gives_up(tmp_path: Path) -> None:
         list(client.resolve(["037833100"]))
 
     assert len(seen) == MAX_RETRIES
-    assert slept == [5.0, 10.0, 20.0, 40.0, 80.0, 120.0], "exponential, capped"
+    # One fewer sleep than attempts: the last failure has no request left to
+    # pace, so sleeping there is 120 idle seconds charged to a run about to fail.
+    assert slept == [5.0, 10.0, 20.0, 40.0, 80.0], "exponential, capped, none after the last try"
 
 
 # --------------------------------------------------------------------------
@@ -287,3 +289,31 @@ def test_foreign_domiciled_identifiers_are_queried_as_cins(tmp_path: Path) -> No
 )
 def test_id_type_is_decided_by_the_leading_character(cusip: str, expected: str) -> None:
     assert id_type_for(cusip) == expected
+
+
+def test_a_partial_batch_survives_an_error_mid_run(
+    store: duckdb.DuckDBPyConnection, tmp_path: Path
+) -> None:
+    """Whatever was already resolved must be written before the error escapes.
+
+    The earlier test set `checkpoint_every` equal to the batch size, so the
+    buffer was always exactly empty at the point of failure and the assertion
+    held for the wrong reason. With a checkpoint larger than the batch, a
+    mid-run failure used to discard everything since the last flush while the
+    CLI reported "progress so far is saved".
+    """
+    payload = [_hit(f"{i}", f"T{i}") for i in range(JOBS_PER_REQUEST_ANON)]
+    transport, _ = _transport(
+        httpx.Response(200, json=payload),
+        httpx.Response(500, text="boom"),
+    )
+    cusips = [f"{i:09d}" for i in range(JOBS_PER_REQUEST_ANON * 2)]
+    with (
+        OpenFigiClient(_settings(tmp_path), transport=transport) as client,
+        pytest.raises(OpenFigiError),
+    ):
+        # Deliberately larger than one batch, so the buffer is non-empty on failure.
+        tickers.resolve(store, client, cusips, checkpoint_every=500)
+
+    kept = store.execute("SELECT count(*) FROM ref.security_identifier").fetchone()[0]
+    assert kept == JOBS_PER_REQUEST_ANON, "the first batch was paid for and must be kept"

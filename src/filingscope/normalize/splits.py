@@ -1498,23 +1498,33 @@ def load_calendar(
     # boundary where an action was in fact found.
     suppressed: tuple[tuple[str, date, date], ...] = ()
     if min_confidence > 0:
-        hidden = list(sql)
-        hidden[0] = "SELECT cusip, period_before, period_after"
-        hidden[1:-1] = []
-        hidden.insert(
-            1,
-            "FROM ref.corporate_action "
-            "WHERE confidence < ? AND action_type IN ('SPLIT', 'REVERSE_SPLIT')",
-        )
-        hidden_params: list[object] = [min_confidence]
+        # Built from scratch rather than by editing the list above. The first
+        # version spliced that list and appended the scoping filters, which put
+        # them AFTER the ORDER BY: DuckDB then parses `ORDER BY period_after,
+        # cusip AND cusip = ?` as a boolean sort key rather than rejecting it,
+        # so the filter silently vanishes and the statement only fails -- with a
+        # cast error, not a syntax one -- once a row actually comes back.
+        #
+        # The action types are the module constants, not literals. Typing
+        # 'REVERSE_SPLIT' where the stored value is REVERSE_SPLIT == "REVERSE-SPLIT"
+        # meant no reverse split was ever reported as suppressed, which is
+        # precisely the "withheld looks like absent" bug this exists to prevent,
+        # left live for the class with the largest ratio distortion.
+        hidden = [
+            "SELECT cusip, period_before, period_after",
+            "FROM ref.corporate_action",
+            "WHERE confidence < ? AND action_type IN (?, ?)",
+        ]
+        hidden_params: list[object] = [min_confidence, SPLIT, REVERSE_SPLIT]
         if cusip:
             hidden.append("AND cusip = ?")
             hidden_params.append(cusip.strip().upper())
         if period_after:
             hidden.append("AND period_after = ?")
             hidden_params.append(period_after)
+        hidden.append("ORDER BY period_after, cusip")
         suppressed = tuple(
-            (str(r[0]), r[1], r[2])
+            (str(r[0]).strip().upper(), r[1], r[2])
             for r in con.execute("\n".join(hidden), hidden_params).fetchall()
         )
 

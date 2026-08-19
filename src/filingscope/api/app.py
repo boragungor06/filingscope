@@ -280,19 +280,23 @@ def create_app(store: Path | None = None) -> FastAPI:
         )
         if profile is None:
             raise HTTPException(status_code=404, detail=f"no manager {padded} at {chosen}")
-        leg = "" if include_options else "AND leg = 'EQUITY'"
+        # Written aliased once rather than rewritten with `.replace()`. String
+        # surgery on a SQL fragment silently no-ops the moment the literal is
+        # reformatted -- `AND leg='EQUITY'` without the space, or an IN clause --
+        # and the positions query would then quietly stop filtering.
+        leg = "" if include_options else "AND p.leg = 'EQUITY'"
         rows = _rows(
             con,
             "SELECT p.cusip, p.leg, p.issuer_cusip6, p.display_name, p.title_of_class, "
             "p.shares, p.value_usd, p.weight, p.implied_price, p.option_value_basis, "
             "p.row_count, p.quality_flags, t.ticker "
             f"FROM norm.position p {_ticker_join(con)} "
-            f"WHERE p.cik = ? AND p.period = ? {leg.replace('leg =', 'p.leg =')} "
+            f"WHERE p.cik = ? AND p.period = ? {leg} "
             "ORDER BY p.value_usd DESC LIMIT ?",
             [padded, chosen, limit],
         )
         total = con.execute(
-            f"SELECT count(*) FROM norm.position WHERE cik = ? AND period = ? {leg}",
+            f"SELECT count(*) FROM norm.position p WHERE p.cik = ? AND p.period = ? {leg}",
             [padded, chosen],
         ).fetchone()[0]
         return models.ManagerDetail(

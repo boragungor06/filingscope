@@ -182,7 +182,11 @@ class OpenFigiClient:
             response = self._client.post(ENDPOINT, content=payload)
             if response.status_code != 429:
                 break
-            self._sleep(self._backoff_seconds(response, attempt))
+            # No sleep after the last attempt: there is no request left for it
+            # to pace, so it is 120 idle seconds charged to a run that is about
+            # to fail anyway.
+            if attempt < MAX_RETRIES - 1:
+                self._sleep(self._backoff_seconds(response, attempt))
         else:
             raise OpenFigiError(
                 f"rate limited by OpenFIGI (HTTP 429) after {MAX_RETRIES} attempts. "

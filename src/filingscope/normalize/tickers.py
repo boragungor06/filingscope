@@ -152,21 +152,27 @@ def resolve(
     """
     buffer: list[Identifier] = []
     resolved = missed = 0
-    for identifier in client.resolve(cusips):
-        buffer.append(identifier)
-        if identifier.resolved:
-            resolved += 1
-        else:
-            missed += 1
-        if len(buffer) >= checkpoint_every:
+    try:
+        for identifier in client.resolve(cusips):
+            buffer.append(identifier)
+            if identifier.resolved:
+                resolved += 1
+            else:
+                missed += 1
+            if len(buffer) >= checkpoint_every:
+                record(con, buffer)
+                if callable(on_batch):
+                    on_batch(resolved, missed)
+                buffer = []
+    finally:
+        # `finally`, not the happy path only. An error raised mid-run otherwise
+        # discards up to `checkpoint_every - 1` identifiers that were already
+        # paid for, while the CLI prints "progress so far is saved" -- and the
+        # next run re-queues and re-fetches every one of them.
+        if buffer:
             record(con, buffer)
             if callable(on_batch):
                 on_batch(resolved, missed)
-            buffer = []
-    if buffer:
-        record(con, buffer)
-        if callable(on_batch):
-            on_batch(resolved, missed)
     return resolved, missed
 
 

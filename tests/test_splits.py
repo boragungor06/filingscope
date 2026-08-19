@@ -18,6 +18,7 @@ from pathlib import Path
 import duckdb
 import pytest
 
+from filingscope.derive.deltas import MIN_SPLIT_CONFIDENCE
 from filingscope.normalize import splits
 from filingscope.normalize.splits import (
     ADDED,
@@ -26,7 +27,6 @@ from filingscope.normalize.splits import (
     MAX_OLD_BASIS_SHARE,
     NEW,
     NO_ACTION,
-    PRICE_DECISIVE_MOVE,
     REVERSE_SPLIT,
     SPLIT,
     TRIMMED,
@@ -1473,7 +1473,9 @@ def test_a_five_percent_move_is_declined_rather_than_guessed() -> None:
     assert action.method == "no-simple-factor"
 
 
-def _store_with_action(confidence: float) -> duckdb.DuckDBPyConnection:
+def _store_with_action(
+    confidence: float, *, action_type: str = SPLIT, cusip: str = "ZZZ111111"
+) -> duckdb.DuckDBPyConnection:
     con = duckdb.connect(":memory:")
     splits.ensure_tables(con)
     con.execute(
@@ -1481,9 +1483,9 @@ def _store_with_action(confidence: float) -> duckdb.DuckDBPyConnection:
         "factor_num, factor_den, factor, confidence, method, holders, priced_holders, "
         "supporting_holders, support_share, unchanged_share, exact_multiple_share, "
         "old_basis_share) VALUES "
-        "('ZZZ111111', DATE '2026-03-31', DATE '2026-06-30', 'SPLIT', 10, 1, 10.0, ?, "
+        "(?, DATE '2026-03-31', DATE '2026-06-30', ?, 10, 1, 10.0, ?, "
         "'consensus', 40, 30, 34, 0.85, 0.0, 0.9, 0.05)",
-        [confidence],
+        [cusip, action_type, confidence],
     )
     con.execute(
         "INSERT INTO ref.corporate_action_scan (period_before, period_after) "
@@ -1534,25 +1536,39 @@ def test_nothing_is_suppressed_when_no_filter_is_applied() -> None:
 
 
 @pytest.mark.parametrize(
-    ("factor", "expected_price_credit"),
-    [(2.0, 0.631), (3.0, 1.0), (10.0, 1.0)],
+    ("factor", "expect_saturated"),
+    [(2.0, False), (3.0, True), (10.0, True)],
 )
-def test_price_credit_saturates_at_the_decisive_move(
-    factor: float, expected_price_credit: float
-) -> None:
+def test_price_credit_saturates_at_the_decisive_move(factor: float, expect_saturated: bool) -> None:
     """Pins the curve that `docs/KNOWN-ISSUES.md` describes.
 
-    That entry once claimed a sub-3-for-1 split earned *no* price credit. It
-    earns 0.631, capping confidence at 0.889 rather than excluding it — and
-    acceptance needs 0.5, so the cap never bites. Asserted here so the doc and
-    the code cannot drift apart again.
-    """
-    import math
+    That entry once claimed a sub-3-for-1 split earned *no* price credit; it
+    earns 0.631, capping confidence at 0.889 rather than excluding it.
 
-    credit = min(1.0, abs(math.log(1 / factor)) / math.log(PRICE_DECISIVE_MOVE))
-    assert credit == pytest.approx(expected_price_credit, abs=1e-3)
-    best_possible = 0.25 + 0.25 + 0.20 + 0.30 * credit
-    assert min(1.0, best_possible) >= 0.5, "must still clear MIN_SPLIT_CONFIDENCE"
+    Calls the real scorer. An earlier version of this test re-implemented the
+    formula in the test body and asserted against its own arithmetic, so it
+    would have stayed green through any change to the production curve or
+    weights — the exact drift its docstring claimed to prevent.
+    """
+    perfect = SplitEvidence(
+        holders=200,
+        priced_holders=200,
+        median_share_ratio=factor,
+        supporting_holders=200,
+        support_share=1.0,
+        unchanged_share=0.0,
+        exact_multiple_share=1.0,
+        median_price_ratio=1 / factor,
+        adjusted_price_move=0.0,
+        price_improvement=1.0,
+    )
+    got = splits._confidence(perfect, priced_available=True)
+
+    assert got >= MIN_SPLIT_CONFIDENCE, "a clean action must always clear the gate"
+    if expect_saturated:
+        assert got == pytest.approx(1.0, abs=1e-3), "3x and above reach full confidence"
+    else:
+        assert 0.85 < got < 1.0, "a 2-for-1 is capped below 1.0 by the price term, but not excluded"
 
 
 def test_max_old_basis_share_still_clears_every_action_ever_detected() -> None:
@@ -1572,3 +1588,45 @@ def test_max_old_basis_share_still_clears_every_action_ever_detected() -> None:
         f"{MAX_OLD_BASIS_SHARE} would reject a real 1-for-6 reverse split; "
         "see docs/KNOWN-ISSUES.md for the eight-boundary measurement"
     )
+
+
+def test_a_withheld_reverse_split_is_reported_as_suppressed() -> None:
+    """The stored value is `REVERSE-SPLIT`; a literal `'REVERSE_SPLIT'` matches nothing.
+
+    The first version of the suppression query hand-typed the action types with
+    an underscore, so no reverse split was ever reported as withheld — leaving
+    the exact "withheld looks like absent" bug this feature exists to prevent
+    live for the class with the *largest* ratio distortion. A 1-for-10 held back
+    by a confidence filter came back ratio 1.0, covered, verified.
+    """
+    con = _store_with_action(0.85, action_type=REVERSE_SPLIT)
+    before, after = date(2026, 3, 31), date(2026, 6, 30)
+
+    span = splits.load_calendar(con, min_confidence=0.9).span("ZZZ111111", before, after)
+    assert span.suppressed == ((before, after),)
+    assert not span.verified
+
+
+def test_the_suppression_query_honours_cusip_and_period_scoping() -> None:
+    """Scoping must filter, not decorate the ORDER BY.
+
+    The first version appended `AND cusip = ?` after `ORDER BY`, which DuckDB
+    accepts — it reads `cusip AND cusip = ?` as a boolean sort key — so the
+    filter silently disappeared and the statement blew up with a cast error only
+    once a row came back. Two securities, ask for one.
+    """
+    con = _store_with_action(0.85, cusip="AAA111111")
+    con.execute(
+        "INSERT INTO ref.corporate_action (cusip, period_before, period_after, action_type, "
+        "factor_num, factor_den, factor, confidence, method, holders, priced_holders, "
+        "supporting_holders, support_share, unchanged_share, exact_multiple_share, "
+        "old_basis_share) VALUES "
+        "('BBB222222', DATE '2026-03-31', DATE '2026-06-30', 'SPLIT', 10, 1, 10.0, 0.85, "
+        "'consensus', 40, 30, 34, 0.85, 0.0, 0.9, 0.05)"
+    )
+
+    scoped = splits.load_calendar(con, cusip="AAA111111", min_confidence=0.9)
+    assert {c for c, _, _ in scoped.suppressed} == {"AAA111111"}
+
+    by_period = splits.load_calendar(con, period_after=date(2026, 6, 30), min_confidence=0.9)
+    assert {c for c, _, _ in by_period.suppressed} == {"AAA111111", "BBB222222"}

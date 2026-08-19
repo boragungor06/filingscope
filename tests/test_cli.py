@@ -29,6 +29,7 @@ from typer.testing import CliRunner
 
 from filingscope.cli import app
 from filingscope.derive import aggregates, deltas
+from filingscope.derive.deltas import FIRST_FILING_FLAG
 from filingscope.normalize import identifiers, splits
 from filingscope.normalize.tickers import create_identifier_table
 from filingscope.store.db import connect
@@ -1084,11 +1085,12 @@ def test_holders_distinguishes_a_new_filer_from_a_new_position(store: Path) -> N
     runner.invoke(app, ["deltas", "--period", str(PERIOD), "--db", str(store)])
     con = connect(store)
     try:
+        # The constant, not a copy of the string: a rename must break this test
+        # rather than silently disable the feature it guards.
         con.execute(
-            "UPDATE mart.position_delta SET classification = 'NEW', quality_flags = "
-            "['manager_absent_from_prev_period_book_is_new_to_the_record'] "
+            "UPDATE mart.position_delta SET classification = 'NEW', quality_flags = [?] "
             "WHERE cik = ? AND cusip = ?",
-            [BETA, STEADY],
+            [FIRST_FILING_FLAG, BETA, STEADY],
         )
     finally:
         con.close()
