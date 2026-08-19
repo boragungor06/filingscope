@@ -1343,3 +1343,89 @@ def test_loading_successions_never_writes() -> None:
         "SELECT count(*) FROM duckdb_tables() WHERE table_name = 'cusip_succession'"
     ).fetchone()[0]
     assert present == 0, "a read path must not create the table it reads"
+
+
+def _competing() -> tuple[list, list]:
+    """One successor, two predecessors: one same-issuer, one not.
+
+    Shaped to the real 2024Q3->Q4 case rather than to convenience. QUALIGEN
+    reverse-split 74754R202 -> 74754R301 while SEELOS (81577F406) delisted into
+    the same quarter, and the cross-issuer pair *outscored* the true one by
+    0.0114 -- inside AMBIGUITY_MARGIN, so both were suppressed and a real
+    corporate action was lost.
+
+    The numbers matter: a clean fixture gives the true pair 1.0000 against
+    0.8400, a 0.16 gap that the tie-break never touches, and every mutant of it
+    survives. Here the false pair leads 0.8400 to 0.8300, so the tie-break is
+    what decides the outcome.
+    """
+    successor, true_old, false_old = "74754R301", "74754R202", "81577F406"
+    true_switchers, false_switchers = ciks(1, 9), ciks(100, 11)
+    before = cohort(
+        Q3, true_old, true_switchers + ciks(700, 21), name="QUALIGEN THERAPEUTICS INC"
+    ) + cohort(Q3, false_old, false_switchers + ciks(800, 3), name="SEELOS THERAPEUTICS INC")
+    after = cohort(
+        Q4, successor, true_switchers + false_switchers, name="QUALIGEN THERAPEUTICS INC"
+    )
+    return before, after
+
+
+def test_a_same_issuer_candidate_wins_a_tie_against_a_cross_issuer_one() -> None:
+    """CUSIP 1-6 is the issuer, so within the noise margin it decides.
+
+    Two candidates inside `AMBIGUITY_MARGIN` are indistinguishable on score by
+    definition. One of them reissuing its own identifier while the other is a
+    different company that merely shares holders is not a close call.
+    """
+    before, after = _competing()
+    found = detect_successions(before, after)
+    picked = [s for s in found if s.new_cusip == "74754R301"]
+
+    assert picked, "the tie must be resolved, not abandoned"
+    assert picked[0].old_cusip == "74754R202", "the same-issuer predecessor is the answer"
+    assert picked[0].evidence.same_issuer_base is True
+
+
+def test_the_tie_break_does_not_overtake_a_clearly_better_rival() -> None:
+    """The bump is exactly one margin: enough inside it, never enough outside.
+
+    A same-issuer candidate that is genuinely worse must still lose, or the rule
+    stops being a tie-break and becomes a thumb on the scale.
+    """
+    successor, weak_same, strong_cross = "74754R301", "74754R202", "81577F406"
+    before = cohort(Q3, weak_same, ciks(1, 8) + ciks(700, 60), name="QUALIGEN INC") + cohort(
+        Q3, strong_cross, ciks(100, 20), name="SEELOS THERAPEUTICS INC"
+    )
+    after = cohort(Q4, successor, ciks(1, 8) + ciks(100, 20), name="SEELOS THERAPEUTICS INC")
+
+    found = detect_successions(before, after)
+    picked = [s for s in found if s.new_cusip == successor]
+    if picked:
+        assert picked[0].old_cusip == strong_cross, (
+            "a same-issuer candidate outside the margin must not be promoted"
+        )
+
+
+def test_the_tie_break_needs_exactly_one_same_issuer_candidate() -> None:
+    """Several means the choice is between securities of one issuer.
+
+    That is exactly what `AMBIGUITY_MARGIN` exists for -- a fund family moving
+    its whole shelf, where the pairing genuinely is not identifiable from
+    holdings -- so the tie-break must stay out of it and let both be refused.
+
+    `min_confidence` is lowered deliberately. Two predecessors merging into one
+    successor split its holder base between them, so at the production threshold
+    neither candidate clears the gate and this assertion would hold for the
+    wrong reason: rejected on score, with the guard never consulted.
+    """
+    successor = "25461A101"
+    left, right = ciks(1, 14), ciks(100, 14)
+    before = cohort(Q3, "25461A200", left, name="DIREXION SHARES ETF TRUST") + cohort(
+        Q3, "25461A309", right, name="DIREXION SHARES ETF TRUST"
+    )
+    after = cohort(Q4, successor, left + right, name="DIREXION SHARES ETF TRUST")
+
+    found = detect_successions(before, after, min_confidence=0.3)
+    assert not [s for s in found if s.new_cusip == successor], (
+        "two same-issuer candidates are still a coin flip; promoting either is a guess"
+    )

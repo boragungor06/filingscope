@@ -36,12 +36,38 @@ So this is a latent trap in a function nothing currently calls that way, not a
 live defect. Anything new that reaches for `classify_changes` needs to scope the
 resolver first.
 
-### MEDIUM · SPAC successions cannot be separated from de-SPAC lookalikes
+### LOW · SPAC successions cannot be separated from de-SPAC lookalikes
 
-*Neither false positive below is produced on the current Layer 2 path — see the
-measurement at the end of this entry — but the weakness that admits them is
-untouched, and one of the two is suppressed only by luck. Severity stays MEDIUM
-for that reason: the next boundary is not protected by anything principled.*
+*Downgraded MEDIUM → LOW on 2026-08-19.* The luck has been replaced by a rule.
+
+`SEELOS → QUALIGEN` was never really a contest between a right and a wrong
+answer — it was a contest between two candidates for the same successor,
+`74754R301`, one of which (`74754R202`) shares that successor's issuer base and
+one of which does not. Within `AMBIGUITY_MARGIN` the scores are indistinguishable
+by definition, so the detector now prefers the same-issuer candidate: CUSIP 1-6
+*is* the issuer, making that pair one company reissuing its own security while
+its rival is two companies that merely share holders.
+
+Implemented as a sort bump of exactly one margin — enough to overtake a rival
+inside the margin, never enough to overtake one outside it — plus an exclusion
+so a cross-issuer rival cannot render a same-issuer pairing ambiguous.
+
+Measured across all eight boundaries before and after: **475 → 476 successions,
++1, nothing lost.** The one addition is Qualigen's real reverse split, which was
+previously suppressed alongside the false pair. Contested successors where
+exactly one candidate shares the issuer base occur **twice in eight boundaries**,
+and the same-issuer candidate is correct in both — once it already wins on
+score, once it needed the tie-break.
+
+The honest caveat: n=2 is thin. The justification is structural rather than
+statistical — it rests on what CUSIP 1-6 means, not on the sample — and the rule
+cannot cost recall, because it only reorders candidates that were already tied
+within the margin and already suppressing each other.
+
+The underlying weakness is still real, which is why this stays open rather than
+resolved: nothing separates a de-SPAC from a lookalike when *neither* candidate
+shares an issuer base, and that is the general case. The tie-break resolves the
+sub-case where one does.
 
 On the raw 2024Q3→2024Q4 bulk market the detector accepted 62 successions, of
 which two were provably wrong:

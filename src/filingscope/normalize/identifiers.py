@@ -867,7 +867,43 @@ def detect_successions(
         by_old.setdefault(s.old_cusip, []).append(s)
         by_new.setdefault(s.new_cusip, []).append(s)
 
-    scored.sort(key=lambda s: (-s.confidence, s.old_cusip, s.new_cusip))
+    # Within the ambiguity margin — and only there — a candidate that shares its
+    # successor's issuer base takes precedence over one that does not. CUSIP 1-6
+    # *is* the issuer, so such a pair is one company reissuing its own security
+    # while its rival is two companies that merely share holders. Two candidates
+    # inside the margin are indistinguishable on score by definition; this says
+    # which to believe when exactly one of them is structurally supported.
+    #
+    # Expressed as a sort bump of exactly `ambiguity_margin`: enough to overtake
+    # any rival inside the margin, never enough to overtake one outside it, so
+    # it cannot promote a candidate over a clearly better answer.
+    #
+    # Requires *exactly one* same-issuer candidate. Several means the choice is
+    # between securities of one issuer, which is the case AMBIGUITY_MARGIN exists
+    # for — Direxion's shelf move is unaffected, since every candidate there is
+    # cross-issuer.
+    #
+    # That `== 1` is defensive rather than load-bearing, and mutation testing
+    # says so: relaxing it to `>= 1` changes no outcome, because the rival
+    # exclusion below drops only *cross-issuer* rivals, so a second same-issuer
+    # candidate keeps the pairing ambiguous on its own. Kept because it states
+    # the intent at the point the set is built, rather than leaving the property
+    # to be re-derived from the exclusion twenty lines later.
+    preferred: set[int] = set()
+    for successor, candidates in by_new.items():
+        best = max(c.confidence for c in candidates)
+        near = [c for c in candidates if best - c.confidence <= ambiguity_margin]
+        same = [c for c in near if c.old_cusip[:6].upper() == successor[:6].upper()]
+        if len(same) == 1 and len(near) > 1:
+            preferred.add(id(same[0]))
+
+    scored.sort(
+        key=lambda s: (
+            -(s.confidence + (ambiguity_margin if id(s) in preferred else 0.0)),
+            s.old_cusip,
+            s.new_cusip,
+        )
+    )
     claimed: set[str] = set()
     accepted: list[CusipSuccession] = []
     for s in scored:
@@ -880,6 +916,13 @@ def detect_successions(
                 other.confidence
                 for other in by_old[s.old_cusip] + by_new[s.new_cusip]
                 if other is not s
+                # A cross-issuer rival does not make a same-issuer pairing
+                # ambiguous: they are claims about different companies.
+                and not (
+                    id(s) in preferred
+                    and other.new_cusip == s.new_cusip
+                    and other.old_cusip[:6].upper() != s.new_cusip[:6].upper()
+                )
             ),
             default=0.0,
         )
