@@ -15,6 +15,7 @@ from pathlib import Path
 import duckdb
 
 from filingscope.config import get_settings
+from filingscope.normalize.tickers import ticker_join
 from filingscope.sources.live_edgar import pad_cik
 from filingscope.store.db import connect
 
@@ -90,22 +91,6 @@ def search_managers(query: str, period: str | None = None, limit: int = 20) -> s
     return "\n".join(lines)
 
 
-def _ticker_join(con: duckdb.DuckDBPyConnection, alias: str = "t") -> str:
-    """LEFT JOIN onto `ref.security_identifier`, or a NULL stand-in when absent.
-
-    Ticker resolution is opt-in, so the table may not exist. An agent asking
-    about a manager should not get a tool error because symbols were never
-    resolved; it gets the same answer with no symbols in it.
-    """
-    exists = con.execute(
-        "SELECT count(*) FROM duckdb_tables() "
-        "WHERE schema_name = 'ref' AND table_name = 'security_identifier'"
-    ).fetchone()[0]
-    if exists:
-        return f"LEFT JOIN ref.security_identifier {alias} USING (cusip)"
-    return f"LEFT JOIN (SELECT NULL AS cusip, NULL AS ticker) {alias} USING (cusip)"
-
-
 def get_manager(cik: str, period: str | None = None, top: int = 20) -> str:
     """A manager's reported book for one quarter."""
     con = _reader()
@@ -124,7 +109,7 @@ def get_manager(cik: str, period: str | None = None, top: int = 20) -> str:
         rows = con.execute(
             "SELECT p.display_name, p.leg, p.weight, p.value_usd, p.shares, "
             "p.option_value_basis, t.ticker "
-            f"FROM norm.position p {_ticker_join(con)} "
+            f"FROM norm.position p {ticker_join(con, 't')} "
             "WHERE p.cik = ? AND p.period = ? ORDER BY p.value_usd DESC LIMIT ?",
             [padded, chosen, top],
         ).fetchall()

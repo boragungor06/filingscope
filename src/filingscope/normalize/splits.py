@@ -1080,6 +1080,9 @@ class SplitCalendar:
     _index: dict[str, tuple[CorporateAction, ...]] = dataclass_field(
         default_factory=dict, compare=False, repr=False
     )
+    _suppressed_index: dict[str, tuple[tuple[date, date], ...]] = dataclass_field(
+        default_factory=dict, compare=False, repr=False
+    )
 
     def __post_init__(self) -> None:
         # A boundary scan asks for one CUSIP per paired position — 1.5M of them
@@ -1096,6 +1099,19 @@ class SplitCalendar:
                 cusip: tuple(sorted(acts, key=lambda a: (a.period_after, a.period_before)))
                 for cusip, acts in index.items()
             },
+        )
+        # Indexed for the same reason `_index` is: `span()` is called once per
+        # paired position -- 1.5M of them on the real 2024Q1->Q2 boundary -- and
+        # a linear rescan of `suppressed` per lookup reintroduces exactly the
+        # minutes-per-quarter of pure searching the comment above describes.
+        # Keys are canonicalised here so they cannot disagree with `_index`.
+        withheld: dict[str, list[tuple[date, date]]] = {}
+        for cusip, before, after in self.suppressed:
+            withheld.setdefault(cusip.strip().upper(), []).append((before, after))
+        object.__setattr__(
+            self,
+            "_suppressed_index",
+            {c: tuple(sorted(v)) for c, v in withheld.items()},
         )
 
     def for_cusip(self, cusip: str) -> tuple[CorporateAction, ...]:
@@ -1127,11 +1143,10 @@ class SplitCalendar:
         for a in chain:
             total *= a.ratio
         gaps = self._coverage_gaps(period_before, period_after)
-        key = cusip.strip().upper()
         withheld = tuple(
             (b, a)
-            for c, b, a in self.suppressed
-            if c == key and b >= period_before and a <= period_after
+            for b, a in self._suppressed_index.get(cusip.strip().upper(), ())
+            if b >= period_before and a <= period_after
         )
         return SpanFactor(
             ratio=total,

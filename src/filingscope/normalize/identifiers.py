@@ -374,6 +374,10 @@ class SuccessionEvidence:
     #: on it after, and never held the old one — and what their own share counts
     #: did. In a reissue they convert with everybody else; an acquirer's own
     #: holders do not.
+    #: Whether both identifiers share CUSIP 1-6. Recorded because it now
+    #: carries the largest single bonus, and an unrecorded bonus cannot be
+    #: audited or re-measured without recomputing it from raw cusips.
+    same_issuer_base: bool = False
     carryover_holders: int = 0
     carryover_ratio: float | None = None
 
@@ -708,6 +712,7 @@ def _score_pair(
         name_agreement=name_agreement,
         name_similarity=name_similarity,
         cins_prefix_changed=cins_changed,
+        same_issuer_base=same_issuer,
         check_digits_ok=check_digits_ok,
         shares_one_for_one=one_for_one,
         conversion_factor=conversion,
@@ -767,6 +772,11 @@ def _reasons(old: str, new: str, e: SuccessionEvidence) -> tuple[str, ...]:
         out.append(
             f"value_continuity: the switchers' aggregate position value moved "
             f"{e.value_ratio:.2f}x across the boundary{priced}"
+        )
+    if e.same_issuer_base:
+        out.append(
+            f"same_issuer_base: both identifiers are {old[:6]}xxx — CUSIP 1-6 is the issuer "
+            "and only 7-8 the issue, so this is one company's security being reissued"
         )
     if e.cins_prefix_changed:
         out.append(
@@ -1338,6 +1348,7 @@ CREATE TABLE IF NOT EXISTS ref.cusip_succession (
     name_agreement        DOUBLE,
     name_similarity       DOUBLE,
     cins_prefix_changed   BOOLEAN,
+    same_issuer_base      BOOLEAN,
     check_digits_ok       BOOLEAN,
     shares_one_for_one    BOOLEAN,
     conversion_factor     DOUBLE,
@@ -1363,6 +1374,11 @@ def create_succession_table(con: duckdb.DuckDBPyConnection) -> None:
     Layer 2 must be able to recreate it without a migration.
     """
     con.execute(_CREATE_SQL)
+    # `CREATE TABLE IF NOT EXISTS` will not widen a table that already exists,
+    # and this one is written by a scan that people re-run against long-lived
+    # stores. Without this an older store loads with a positional mismatch --
+    # every field after the new column shifted by one -- rather than an error.
+    con.execute(f"ALTER TABLE {SUCCESSION_TABLE} ADD COLUMN IF NOT EXISTS same_issuer_base BOOLEAN")
 
 
 def store_successions(
@@ -1384,10 +1400,11 @@ def store_successions(
             "holders_before, holders_after, switching_managers, coexisting_holders, "
             "straggler_holders, precursor_holders, overlap_old, overlap_new, share_ratio, "
             "share_ratio_agreement, value_ratio, price_ratio, name_agreement, name_similarity, "
-            "cins_prefix_changed, check_digits_ok, shares_one_for_one, conversion_factor, "
+            "cins_prefix_changed, same_issuer_base, check_digits_ok, shares_one_for_one, "
+            "conversion_factor, "
             "conversion_agreement, carryover_holders, carryover_ratio, reasons"
             ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-            "?, ?, ?, ?, ?)",
+            "?, ?, ?, ?, ?, ?)",
             [
                 s.old_cusip,
                 s.new_cusip,
@@ -1411,6 +1428,7 @@ def store_successions(
                 e.name_agreement,
                 e.name_similarity,
                 e.cins_prefix_changed,
+                e.same_issuer_base,
                 e.check_digits_ok,
                 e.shares_one_for_one,
                 e.conversion_factor,
@@ -1423,16 +1441,35 @@ def store_successions(
     return len(rows)
 
 
+def _succession_table_exists(con: duckdb.DuckDBPyConnection) -> bool:
+    schema, _, name = SUCCESSION_TABLE.partition(".")
+    return bool(
+        con.execute(
+            "SELECT count(*) FROM duckdb_tables() WHERE schema_name = ? AND table_name = ?",
+            [schema, name],
+        ).fetchone()[0]
+    )
+
+
 def load_successions(con: duckdb.DuckDBPyConnection) -> tuple[CusipSuccession, ...]:
-    """Read back everything stored, oldest boundary first."""
-    create_succession_table(con)
+    """Read back everything stored, oldest boundary first.
+
+    Creates nothing. `load_calendar` in `splits.py` already documents why -- the
+    shared store is opened read-only by most consumers, and DDL fails there even
+    for `IF NOT EXISTS` -- and this loader had the opposite behaviour, so a
+    read-only caller got an InvalidInputException instead of an empty result.
+    A store that was never scanned simply has no successions.
+    """
+    if not _succession_table_exists(con):
+        return ()
     rows = con.execute(
         "SELECT old_cusip, new_cusip, from_period, to_period, confidence, old_name, new_name, "
         "holders_before, holders_after, switching_managers, coexisting_holders, "
         "straggler_holders, precursor_holders, overlap_old, overlap_new, share_ratio, "
         "share_ratio_agreement, value_ratio, price_ratio, name_agreement, name_similarity, "
-        "cins_prefix_changed, check_digits_ok, shares_one_for_one, conversion_factor, "
-        "conversion_agreement, carryover_holders, carryover_ratio, reasons "
+        "cins_prefix_changed, same_issuer_base, check_digits_ok, shares_one_for_one, "
+        "conversion_factor, conversion_agreement, carryover_holders, carryover_ratio, "
+        "reasons "
         f"FROM {SUCCESSION_TABLE} ORDER BY from_period, old_cusip"
     ).fetchall()
 
@@ -1463,14 +1500,15 @@ def load_successions(con: duckdb.DuckDBPyConnection) -> tuple[CusipSuccession, .
                     name_agreement=r[19],
                     name_similarity=r[20],
                     cins_prefix_changed=r[21],
-                    check_digits_ok=r[22],
-                    shares_one_for_one=r[23],
-                    conversion_factor=r[24],
-                    conversion_agreement=r[25],
-                    carryover_holders=r[26],
-                    carryover_ratio=r[27],
+                    same_issuer_base=bool(r[22]),
+                    check_digits_ok=r[23],
+                    shares_one_for_one=r[24],
+                    conversion_factor=r[25],
+                    conversion_agreement=r[26],
+                    carryover_holders=r[27],
+                    carryover_ratio=r[28],
                 ),
-                reasons=tuple(r[28] or ()),
+                reasons=tuple(r[29] or ()),
             )
         )
     return tuple(out)

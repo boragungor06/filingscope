@@ -1277,3 +1277,69 @@ def test_a_transcription_typo_does_not_collect_the_issuer_bonus() -> None:
             "a bad check digit must score below a clean one, not be lifted toward it"
         )
     assert BONUS_SAME_ISSUER > 0
+
+
+def test_evidence_survives_a_store_and_load_round_trip() -> None:
+    """Every evidence field must come back on the field it went out on.
+
+    `store_successions` writes a positional column list and `load_successions`
+    reads positional indices, so inserting a column shifts everything after it.
+    Adding `same_issuer_base` did exactly that and silently aliased
+    `check_digits_ok` onto it; nothing caught it because no test compared a
+    stored succession with the one that was loaded back.
+    """
+    import duckdb
+
+    from filingscope.normalize.identifiers import (
+        load_successions,
+        store_successions,
+    )
+
+    switchers = ciks(1, 14)
+    found = detect_successions(
+        cohort(Q3, "74754R202", switchers, name="QUALIGEN THERAPEUTICS INC"),
+        cohort(Q4, "74754R301", switchers, name="QUALIGEN THERAPEUTICS INC"),
+    )
+    assert found, "fixture should produce a succession to round-trip"
+
+    con = duckdb.connect(":memory:")
+    store_successions(con, found)
+    back = load_successions(con)
+
+    assert len(back) == len(found)
+    a, b = found[0], back[0]
+    assert a.old_cusip == b.old_cusip and a.new_cusip == b.new_cusip
+    assert a.confidence == pytest.approx(b.confidence)
+    for field in (
+        "same_issuer_base",
+        "cins_prefix_changed",
+        "check_digits_ok",
+        "shares_one_for_one",
+        "switching_managers",
+        "carryover_holders",
+        "carryover_ratio",
+    ):
+        assert getattr(a.evidence, field) == getattr(b.evidence, field), field
+    assert b.evidence.same_issuer_base is True, "74754R202 and 74754R301 share an issuer"
+
+
+def test_loading_successions_never_writes() -> None:
+    """A reader must not need DDL rights.
+
+    `load_calendar` in `splits.py` documents this: the shared store is opened
+    read-only by most consumers, and DDL fails there even for `IF NOT EXISTS`.
+    `load_successions` had the opposite behaviour and called
+    `create_succession_table` first, so a read-only caller got an
+    InvalidInputException where an empty result was the right answer.
+    """
+    import duckdb
+
+    from filingscope.normalize.identifiers import load_successions
+
+    unscanned = duckdb.connect(":memory:")
+    assert load_successions(unscanned) == ()
+    # And it did not conjure the table into existence on the way past.
+    present = unscanned.execute(
+        "SELECT count(*) FROM duckdb_tables() WHERE table_name = 'cusip_succession'"
+    ).fetchone()[0]
+    assert present == 0, "a read path must not create the table it reads"

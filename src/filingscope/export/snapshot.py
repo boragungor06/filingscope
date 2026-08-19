@@ -10,6 +10,7 @@ from pathlib import Path
 import duckdb
 
 from filingscope import __version__
+from filingscope.normalize.tickers import ticker_join
 
 #: Bumped when the shape of an exported file changes in a way a consumer would
 #: have to react to. Carried in the manifest so a downstream build can fail loudly
@@ -129,22 +130,6 @@ def export_parquet(
     return report
 
 
-def _ticker_join(con: duckdb.DuckDBPyConnection) -> str:
-    """LEFT JOIN onto the identifier table, or a NULL stand-in when absent.
-
-    Ticker resolution is opt-in, so the table may not exist. Standing in a NULL
-    keeps the payload shape identical either way: consumers always see a
-    `ticker` key, and its being null means "not resolved", never "no such field".
-    """
-    exists = con.execute(
-        "SELECT count(*) FROM duckdb_tables() "
-        "WHERE schema_name = 'ref' AND table_name = 'security_identifier'"
-    ).fetchone()[0]
-    if exists:
-        return "LEFT JOIN ref.security_identifier i USING (cusip)"
-    return "LEFT JOIN (SELECT NULL AS cusip, NULL AS ticker) i USING (cusip)"
-
-
 def _rows(con: duckdb.DuckDBPyConnection, sql: str, params: list) -> list[dict]:
     cur = con.execute(sql, params)
     names = [d[0] for d in cur.description]
@@ -210,7 +195,7 @@ def export_json(
                 _rows(
                     con,
                     "SELECT p.*, i.ticker FROM norm.position p "
-                    f"{_ticker_join(con)} "
+                    f"{ticker_join(con)} "
                     "WHERE p.cik = ? AND p.period = ? "
                     "ORDER BY p.value_usd DESC LIMIT ?",
                     [cik, period, rows_per_manager],
@@ -220,7 +205,7 @@ def export_json(
                 _rows(
                     con,
                     "SELECT d.*, i.ticker FROM mart.position_delta d "
-                    f"{_ticker_join(con)} "
+                    f"{ticker_join(con)} "
                     "WHERE d.cik = ? AND d.period = ? "
                     "ORDER BY abs(coalesce(d.value_delta_usd, 0)) DESC LIMIT ?",
                     [cik, period, rows_per_manager],

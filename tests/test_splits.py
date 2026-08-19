@@ -1630,3 +1630,40 @@ def test_the_suppression_query_honours_cusip_and_period_scoping() -> None:
 
     by_period = splits.load_calendar(con, period_after=date(2026, 6, 30), min_confidence=0.9)
     assert {c for c, _, _ in by_period.suppressed} == {"AAA111111", "BBB222222"}
+
+
+def test_suppressed_lookup_does_not_rescan_the_whole_calendar() -> None:
+    """`span()` runs once per paired position — 1.5M on a real boundary.
+
+    A linear scan of `suppressed` per lookup reintroduces the minutes-per-quarter
+    of pure searching that `_index` exists to avoid. Asserted structurally rather
+    than by timing: the index must key every withheld CUSIP, so a lookup is a
+    dict hit rather than a walk.
+    """
+    con = _store_with_action(0.85, cusip="AAA111111")
+    for cu in ("BBB222222", "ccc333333"):  # lower-case on purpose
+        con.execute(
+            "INSERT INTO ref.corporate_action (cusip, period_before, period_after, "
+            "action_type, factor_num, factor_den, factor, confidence, method, holders, "
+            "priced_holders, supporting_holders, support_share, unchanged_share, "
+            "exact_multiple_share, old_basis_share) VALUES "
+            "(?, DATE '2026-03-31', DATE '2026-06-30', 'SPLIT', 10, 1, 10.0, 0.85, "
+            "'consensus', 40, 30, 34, 0.85, 0.0, 0.9, 0.05)",
+            [cu],
+        )
+    cal = splits.load_calendar(con, min_confidence=0.9)
+    assert set(cal._suppressed_index) == {"AAA111111", "BBB222222", "CCC333333"}
+
+    # Built directly rather than through the loader, because the loader already
+    # canonicalises. `_index` keys are upper-cased, so a calendar constructed
+    # with a raw cusip must canonicalise `suppressed` too or the two disagree
+    # and a withheld action silently stops being reported.
+    direct = splits.SplitCalendar(
+        actions=(),
+        boundaries=((date(2026, 3, 31), date(2026, 6, 30)),),
+        suppressed=(("  ddd444444 ", date(2026, 3, 31), date(2026, 6, 30)),),
+    )
+    assert set(direct._suppressed_index) == {"DDD444444"}
+    span = direct.span("DDD444444", date(2026, 3, 31), date(2026, 6, 30))
+    assert span.suppressed == ((date(2026, 3, 31), date(2026, 6, 30)),)
+    assert not span.verified

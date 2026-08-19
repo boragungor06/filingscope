@@ -30,6 +30,7 @@ from filingscope import __version__
 from filingscope.api import models
 from filingscope.config import get_settings
 from filingscope.export.snapshot import DISCLOSURE
+from filingscope.normalize.tickers import ticker_join
 from filingscope.sources.live_edgar import pad_cik
 from filingscope.store.db import connect
 
@@ -117,23 +118,6 @@ def _has(con: duckdb.DuckDBPyConnection, schema: str, name: str) -> bool:
         [schema, name],
     ).fetchone()
     return bool(row and row[0])
-
-
-def _ticker_join(con: duckdb.DuckDBPyConnection, alias: str = "t") -> str:
-    """LEFT JOIN onto `ref.security_identifier`, or a NULL stand-in.
-
-    Ticker resolution is opt-in, so the table may be absent. The stand-in keeps
-    the response schema constant: `ticker` is always present, and null means
-    "not resolved" rather than the field having vanished. A client cannot be
-    asked to branch on which endpoints happen to have been populated.
-    """
-    exists = con.execute(
-        "SELECT count(*) FROM duckdb_tables() "
-        "WHERE schema_name = 'ref' AND table_name = 'security_identifier'"
-    ).fetchone()[0]
-    if exists:
-        return f"LEFT JOIN ref.security_identifier {alias} USING (cusip)"
-    return f"LEFT JOIN (SELECT NULL AS cusip, NULL AS ticker) {alias} USING (cusip)"
 
 
 def reader(request: Request) -> Iterator[duckdb.DuckDBPyConnection]:
@@ -290,7 +274,7 @@ def create_app(store: Path | None = None) -> FastAPI:
             "SELECT p.cusip, p.leg, p.issuer_cusip6, p.display_name, p.title_of_class, "
             "p.shares, p.value_usd, p.weight, p.implied_price, p.option_value_basis, "
             "p.row_count, p.quality_flags, t.ticker "
-            f"FROM norm.position p {_ticker_join(con)} "
+            f"FROM norm.position p {ticker_join(con, 't')} "
             f"WHERE p.cik = ? AND p.period = ? {leg} "
             "ORDER BY p.value_usd DESC LIMIT ?",
             [padded, chosen, limit],
@@ -335,7 +319,7 @@ def create_app(store: Path | None = None) -> FastAPI:
             f"({_VALUE_CHANGE}) - coalesce(({_POSITION_CHANGE}), 0) AS price_change_usd, "
             "p.weight_delta, p.is_split_corrupted, p.is_identity_change, p.prev_cusip, "
             "p.split_factor, p.quality_flags, t.ticker "
-            f"FROM mart.position_delta p {_ticker_join(con)} "
+            f"FROM mart.position_delta p {ticker_join(con, 't')} "
             f"WHERE p.cik = ? AND p.period = ? {leg} "
             f"ORDER BY abs(coalesce(({_POSITION_CHANGE}), 0)) DESC, p.cusip LIMIT ?",
             [padded, chosen, limit],

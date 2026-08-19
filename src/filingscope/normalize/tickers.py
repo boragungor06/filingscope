@@ -69,6 +69,25 @@ def _table_exists(con: duckdb.DuckDBPyConnection) -> bool:
     )
 
 
+def ticker_join(con: duckdb.DuckDBPyConnection, alias: str = "i") -> str:
+    """A LEFT JOIN onto `ref.security_identifier`, or a NULL stand-in for it.
+
+    One implementation, because there were four -- in the CLI, the API, the
+    exporter and the MCP server -- and they did not agree: three queried
+    `duckdb_tables()` inline while the fourth used an `information_schema`
+    helper, so two callers could reach opposite conclusions about the same
+    store.
+
+    The stand-in keeps the surrounding SQL and the response shape identical on a
+    store where ticker resolution never ran: `ticker` is always a column, and
+    null means "not resolved" rather than "this build has no such field". A
+    client must not have to branch on which deployment it is talking to.
+    """
+    if _table_exists(con):
+        return f"LEFT JOIN ref.security_identifier {alias} USING (cusip)"
+    return f"LEFT JOIN (SELECT NULL AS cusip, NULL AS ticker) {alias} USING (cusip)"
+
+
 def pending_cusips(
     con: duckdb.DuckDBPyConnection,
     *,

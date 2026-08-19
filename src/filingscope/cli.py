@@ -40,6 +40,7 @@ from filingscope.export import export_all
 from filingscope.normalize import tickers as ticker_layer
 from filingscope.normalize.pipeline import build as build_norm
 from filingscope.normalize.splits import default_hold_band_pct
+from filingscope.normalize.tickers import ticker_join
 from filingscope.sources import bulk_13f
 from filingscope.sources.live_edgar import fetch_filing, iter_filings, pad_cik
 from filingscope.sources.openfigi import OpenFigiClient, OpenFigiError
@@ -144,20 +145,6 @@ def _has_table(con: duckdb.DuckDBPyConnection, schema: str, name: str) -> bool:
         [schema, name],
     ).fetchone()
     return bool(row and row[0])
-
-
-def _ticker_join(con: duckdb.DuckDBPyConnection, alias: str = "i") -> str:
-    """A LEFT JOIN onto `ref.security_identifier`, or a NULL stand-in for it.
-
-    Ticker resolution is an opt-in command, so any store predating it -- or one
-    where it was simply never run -- has no such table, and a bare LEFT JOIN
-    raises a CatalogException on a query that has nothing to do with tickers.
-    Standing in a NULL keeps the surrounding SQL identical and renders exactly
-    like a store whose lookups all missed.
-    """
-    if _has_table(con, "ref", "security_identifier"):
-        return f"LEFT JOIN ref.security_identifier {alias} USING (cusip)"
-    return f"LEFT JOIN (SELECT NULL AS cusip, NULL AS ticker) {alias} USING (cusip)"
 
 
 def _staleness(
@@ -776,7 +763,7 @@ def manager(
             SELECT p.display_name, p.title_of_class, p.weight, p.value_usd, p.shares, p.leg,
                    i.ticker
             FROM norm.position p
-            {_ticker_join(con)}
+            {ticker_join(con)}
             WHERE p.cik = ? AND p.period = ? {leg_filter}
             ORDER BY p.value_usd DESC LIMIT ?
             """,
@@ -899,7 +886,7 @@ def holders(
         has_deltas = _has_table(con, "mart", "position_delta")
 
         marks = ", ".join("?" for _ in cusips)
-        ticker_join = _ticker_join(con)
+        join_clause = ticker_join(con)
         delta_join = (
             "LEFT JOIN mart.position_delta d "
             "ON d.cik = p.cik AND d.period = p.period "
@@ -913,7 +900,7 @@ def holders(
             f"""SELECT any_value(p.display_name), any_value(i.ticker), count(*),
                        sum(p.value_usd), sum(p.shares)
                 FROM norm.position p
-                {ticker_join}
+                {join_clause}
                 WHERE p.cusip IN ({marks}) AND p.period = ? AND p.leg = 'EQUITY'""",
             [*cusips, found_period],
         ).fetchone()
